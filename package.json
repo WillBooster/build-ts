@@ -46,6 +46,10 @@
     "yargs": "18.2.0"
   },
   "devDependencies": {
+    "@semantic-release/commit-analyzer": "13.0.1",
+    "@semantic-release/github": "12.0.11",
+    "@semantic-release/npm": "13.2.0",
+    "@semantic-release/release-notes-generator": "14.1.1",
     "@tsconfig/bun": "1.0.12",
     "@tsconfig/node-lts": "26.0.1",
     "@tsconfig/node-ts": "23.6.5",
@@ -53,7 +57,7 @@
     "@types/node": "26.6.6",
     "@types/yargs": "17.0.35",
     "@willbooster/oxlint-config": "1.4.9",
-    "@willbooster/wb": "24.3.0",
+    "@willbooster/wb": "24.3.1",
     "conventional-changelog-conventionalcommits": "10.4.1",
     "lefthook": "2.2.2",
     "oxlint": "1.94.0",
