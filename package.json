@@ -66,6 +66,9 @@
     "type-fest": "5.10.0",
     "vitest": "5.1.1"
   },
+  "overrides": {
+    "cross-spawn": "7.1.0"
+  },
   "engines": {
     "node": ">=24"
   }
