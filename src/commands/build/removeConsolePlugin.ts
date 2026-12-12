@@ -28,7 +28,7 @@ export function removeConsolePlugin(excludedMethods: Set<string>): Plugin {
       // normalizes, so the fast path must let escaped identifiers through too.
       if (!/console|\\u/.test(code)) return undefined;
 
-      assert(magicString, 'remove-console requires `experimental.nativeMagicString`.');
+      assert(magicString, 'remove-console requires Rolldown magicString support.');
       return removeConsole(code, id, magicString, excludedMethods);
     },
   };
