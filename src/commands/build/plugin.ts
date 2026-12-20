@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 
-import type { PluginObject } from '@babel/core';
+import type { InputOptions, PluginObject } from '@babel/core';
 import type { Plugin } from 'rolldown';
+import { resolveTsconfig } from 'rolldown/experimental';
 
 import { containsDecorator } from './decoratorDetection.js';
 import { getConsoleRemovalExcludedMethods, removeConsolePlugin } from './removeConsolePlugin.js';
@@ -25,20 +26,27 @@ function decoratorsPlugin(): Plugin {
       async handler(code, id) {
         if (!isTransformTargetFile(id) || !containsDecorator(code, id)) return undefined;
 
-        const [{ transformAsync }, { default: decorators }] = await Promise.all([
+        const [{ transformAsync }, { default: decorators }, { default: typescript }] = await Promise.all([
           import('@babel/core'),
           import('@babel/plugin-proposal-decorators'),
+          import('@babel/plugin-transform-typescript'),
         ]);
         const lang = getParserLang(id);
+        const plugins: InputOptions['plugins'] = [keepJsxPragmas];
+        if (lang === 'ts' || lang === 'tsx') {
+          const onlyRemoveTypeImports = resolveTsconfig(id)?.tsconfig.compilerOptions.verbatimModuleSyntax;
+          plugins.push([typescript, { onlyRemoveTypeImports }]);
+        }
+        plugins.push([decorators, { version: '2023-11' }]);
         const result = await transformAsync(code, {
           babelrc: false,
           configFile: false,
           filename: id,
           parserOpts: {
             createParenthesizedExpressions: true,
-            plugins: lang === 'tsx' ? ['typescript', 'jsx'] : lang === 'ts' ? ['typescript'] : ['jsx'],
+            plugins: lang === 'ts' ? [] : ['jsx'],
           },
-          plugins: [keepJsxPragmas, [decorators, { version: '2023-11' }]],
+          plugins,
           sourceMaps: true,
         });
         if (!result?.code) return undefined;
