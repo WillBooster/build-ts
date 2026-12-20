@@ -57,7 +57,7 @@
     "@types/node": "26.6.12",
     "@types/yargs": "17.0.35",
     "@willbooster/oxlint-config": "1.4.9",
-    "@willbooster/wb": "24.5.0",
+    "@willbooster/wb": "24.6.0",
     "lefthook": "2.3.2",
     "oxlint": "1.97.0",
     "oxlint-tsgolint": "7.0.2009",
