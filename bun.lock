@@ -7,7 +7,7 @@
       "dependencies": {
         "@babel/core": "8.1.7",
         "@babel/plugin-proposal-decorators": "8.1.7",
-        "@babel/plugin-transform-typescript": "8.1.5",
+        "@babel/preset-typescript": "8.1.5",
         "@willbooster/shared-lib-node": "13.10.3",
         "rolldown": "1.5.0",
         "signal-exit": "4.1.0",
@@ -67,6 +67,10 @@
 
     "@babel/helper-member-expression-to-functions": ["@babel/helper-member-expression-to-functions@8.1.6", "", { "dependencies": { "@babel/helper-skip-transparent-expression-wrappers": "^8.1.5", "@babel/traverse": "^8.1.6", "@babel/types": "^8.1.6" } }, "sha512-nc9PLYb1BN5Rbb+f/3Gq5rXehrEK5rUaXyy3pfYmQ7PySPMMQjohBJbZzRGkvVozoMb6Gg0cnxJcgpTfVfHB9g=="],
 
+    "@babel/helper-module-imports": ["@babel/helper-module-imports@8.1.5", "", { "dependencies": { "@babel/traverse": "^8.1.5", "@babel/types": "^8.1.5" } }, "sha512-EPi1nfE1EOMlRF2NslWvYFzLKYsKAWloufdKB5JE3x5bohhuhwchWpAg5W8dj6Zt0IsVLgqLoE5V7Pm30B0bfA=="],
+
+    "@babel/helper-module-transforms": ["@babel/helper-module-transforms@8.1.5", "", { "dependencies": { "@babel/helper-module-imports": "^8.1.5", "@babel/helper-validator-identifier": "^8.1.5", "@babel/traverse": "^8.1.5" }, "peerDependencies": { "@babel/core": "^8.0.0" } }, "sha512-Z/IHCofKw0oIGQhOrbITycvulSm20KMJbR38MOo+C2vkVIanfMVvhA8hchObBYNCoRIh7mlGvYYLxjBqnT2oUA=="],
+
     "@babel/helper-optimise-call-expression": ["@babel/helper-optimise-call-expression@8.1.5", "", { "dependencies": { "@babel/types": "^8.1.5" } }, "sha512-ON7qYxgfy+9wxVvdAx0tCjIQpCR/l3N02NHAqvGa8SQSiJRL5iMWAaDKSPBjAIvbmXKz/ozonoSXNFdcJavxnA=="],
 
     "@babel/helper-plugin-utils": ["@babel/helper-plugin-utils@8.1.5", "", { "peerDependencies": { "@babel/core": "^8.0.0" } }, "sha512-X3E0eEi4cxf7qho5pHWZcfbLOdbky490crz+HUzEKZAIJUrd6ug/4L/5GuFljOEPF46dojslJ6/pdhmrzTfDEw=="],
@@ -91,7 +95,11 @@
 
     "@babel/plugin-syntax-typescript": ["@babel/plugin-syntax-typescript@8.1.5", "", { "dependencies": { "@babel/helper-plugin-utils": "^8.1.5" }, "peerDependencies": { "@babel/core": "^8.0.0" } }, "sha512-H4x4MM9ebY9XBOU2YuQ2L2W7/N1ltsnAdqKaC3AMU3nz2zswzF+WuQLRvcCPkpENQ4Ksl/woRAoxCjvw5k9YKQ=="],
 
-    "@babel/plugin-transform-typescript": ["@babel/plugin-transform-typescript@8.1.5", "", { "dependencies": { "@babel/helper-annotate-as-pure": "^8.1.5", "@babel/helper-create-class-features-plugin": "^8.1.5", "@babel/helper-plugin-utils": "^8.1.5", "@babel/helper-skip-transparent-expression-wrappers": "^8.1.5", "@babel/plugin-syntax-typescript": "^8.1.5" }, "peerDependencies": { "@babel/core": "^8.0.0" } }, "sha512-2Xh4x4LJhxKGf4aJWeFoR3gscwJN3EDHBVRwEujKDPsZtl3AON51cfqJqWdIEJ2Zvl4oE/bK0wShOqXGTWRaAA=="],
+    "@babel/plugin-transform-modules-commonjs": ["@babel/plugin-transform-modules-commonjs@8.1.5", "", { "dependencies": { "@babel/helper-module-transforms": "^8.1.5", "@babel/helper-plugin-utils": "^8.1.5" }, "peerDependencies": { "@babel/core": "^8.0.0" } }, "sha512-D+ZEgs1gtQUgc5Y3EAkqw3nvycUt67uaWmW+sn0InLJjzeWhp0PtkkTlu2xnTYkl8P4izdRcP9aYFGUelkqjWg=="],
+
+    "@babel/plugin-transform-typescript": ["@babel/plugin-transform-typescript@8.1.7", "", { "dependencies": { "@babel/helper-annotate-as-pure": "^8.1.5", "@babel/helper-create-class-features-plugin": "^8.1.6", "@babel/helper-plugin-utils": "^8.1.5", "@babel/helper-skip-transparent-expression-wrappers": "^8.1.5", "@babel/plugin-syntax-typescript": "^8.1.5" }, "peerDependencies": { "@babel/core": "^8.0.0" } }, "sha512-Ikq9be/AyxF6LyP96dGUqntBHBY75rsyw21MHeNe71gu7YI2Z6MnGWISzsABS/rmadOjkYOUohUtIuR0Ei98JQ=="],
+
+    "@babel/preset-typescript": ["@babel/preset-typescript@8.1.5", "", { "dependencies": { "@babel/helper-plugin-utils": "^8.1.5", "@babel/helper-validator-option": "^8.1.5", "@babel/plugin-transform-modules-commonjs": "^8.1.5", "@babel/plugin-transform-typescript": "^8.1.5" }, "peerDependencies": { "@babel/core": "^8.0.0" } }, "sha512-m8J8PgQnSc1reeGEzD5q5UYms9Nijqh3btDmcd/BbslDdiDzxilJ5n/EQje3uZePrpqBBKpOYlqdu9awaOiX+g=="],
 
     "@babel/template": ["@babel/template@8.1.5", "", { "dependencies": { "@babel/code-frame": "^8.1.5", "@babel/parser": "^8.1.5", "@babel/types": "^8.1.5" } }, "sha512-TQ93WXLEzq68PqHYWlw/vvB73czGWcwWM0zTwvojSrXcf08hMormBOzGWeYAUt0d1RhzususbwCmF9WAynnPdQ=="],
 

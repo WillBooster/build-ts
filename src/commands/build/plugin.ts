@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-import type { InputOptions, PluginObject } from '@babel/core';
+import type { PluginObject } from '@babel/core';
 import type { Plugin } from 'rolldown';
 
 import { containsDecorator } from './decoratorDetection.js';
@@ -28,14 +28,9 @@ function decoratorsPlugin(): Plugin {
         const [{ transformAsync }, { default: decorators }, { default: typescript }] = await Promise.all([
           import('@babel/core'),
           import('@babel/plugin-proposal-decorators'),
-          import('@babel/plugin-transform-typescript'),
+          import('@babel/preset-typescript'),
         ]);
         const lang = getParserLang(id);
-        const plugins: InputOptions['plugins'] = [keepJsxPragmas];
-        if (lang === 'ts' || lang === 'tsx') {
-          plugins.push([typescript, { onlyRemoveTypeImports: true }]);
-        }
-        plugins.push([decorators, { version: '2023-11' }]);
         const result = await transformAsync(code, {
           babelrc: false,
           configFile: false,
@@ -44,7 +39,9 @@ function decoratorsPlugin(): Plugin {
             createParenthesizedExpressions: true,
             plugins: lang === 'ts' ? [] : ['jsx'],
           },
-          plugins,
+          plugins: [keepJsxPragmas],
+          // Babel runs presets right-to-left. Strip definite assignment assertions before decorators add initializers.
+          presets: [() => ({ plugins: [[decorators, { version: '2023-11' }]] }), typescript],
           sourceMaps: true,
         });
         if (!result?.code) return undefined;
