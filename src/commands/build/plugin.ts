@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises';
 
 import type { InputOptions, PluginObject } from '@babel/core';
 import type { Plugin } from 'rolldown';
-import { resolveTsconfig } from 'rolldown/experimental';
 
 import { containsDecorator } from './decoratorDetection.js';
 import { getConsoleRemovalExcludedMethods, removeConsolePlugin } from './removeConsolePlugin.js';
@@ -34,8 +33,7 @@ function decoratorsPlugin(): Plugin {
         const lang = getParserLang(id);
         const plugins: InputOptions['plugins'] = [keepJsxPragmas];
         if (lang === 'ts' || lang === 'tsx') {
-          const onlyRemoveTypeImports = resolveTsconfig(id)?.tsconfig.compilerOptions.verbatimModuleSyntax;
-          plugins.push([typescript, { onlyRemoveTypeImports }]);
+          plugins.push([typescript, { onlyRemoveTypeImports: true }]);
         }
         plugins.push([decorators, { version: '2023-11' }]);
         const result = await transformAsync(code, {
