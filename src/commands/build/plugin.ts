@@ -1,11 +1,14 @@
 import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 
-import type { PluginObject } from '@babel/core';
-import type { Plugin } from 'rolldown';
+import type { InputOptions } from '@babel/core';
+import type { Plugin, SourceMapInput } from 'rolldown';
+
+import { getBuildTsRootPath } from '../../utils.js';
 
 import { containsDecorator } from './decoratorDetection.js';
 import { getConsoleRemovalExcludedMethods, removeConsolePlugin } from './removeConsolePlugin.js';
-import { getParserLang, isTransformTargetFile } from './transformUtils.js';
+import { isTransformTargetFile } from './transformUtils.js';
 
 export function setupPlugins(): Plugin[] {
   const plugins: Plugin[] = [];
@@ -13,53 +16,40 @@ export function setupPlugins(): Plugin[] {
   if (excludedConsoleMethods) {
     plugins.push(removeConsolePlugin(excludedConsoleMethods));
   }
-  plugins.push(decoratorsPlugin(), textPlugin());
+  plugins.push(babelDecoratorsPlugin(), textPlugin());
   return plugins;
 }
 
-function decoratorsPlugin(): Plugin {
+function babelDecoratorsPlugin(): Plugin {
+  const babelConfigPath = path.join(getBuildTsRootPath(), 'babel.config.mjs');
   return {
-    name: 'standard-decorators',
+    name: 'babel-decorators',
     transform: {
       filter: { code: /@/ },
       async handler(code, id) {
-        if (!isTransformTargetFile(id) || !containsDecorator(code, id)) return undefined;
-
-        const [{ transformAsync }, { default: decorators }, { default: typescript }] = await Promise.all([
-          import('@babel/core'),
-          import('@babel/plugin-proposal-decorators'),
-          import('@babel/preset-typescript'),
-        ]);
-        const lang = getParserLang(id);
-        const result = await transformAsync(code, {
-          babelrc: false,
-          configFile: false,
-          filename: id,
-          parserOpts: {
-            createParenthesizedExpressions: true,
-            plugins: lang === 'ts' ? [] : ['jsx'],
-          },
-          plugins: [keepJsxPragmas],
-          // Babel runs presets right-to-left. Strip definite assignment assertions before decorators add initializers.
-          presets: [() => ({ plugins: [[decorators, { version: '2023-11' }]] }), typescript],
-          sourceMaps: true,
-        });
-        if (!result?.code) return undefined;
-        return { code: result.code, map: JSON.stringify(result.map) };
-      },
-    },
-  };
-}
-
-// Rolldown reads JSX pragmas before the first statement. Babel inserts helpers before that statement.
-function keepJsxPragmas(): PluginObject {
-  return {
-    visitor: {
-      Program({ node }) {
-        const first = node.directives[0] ?? node.body[0];
-        if (first?.leadingComments) {
-          node.leadingComments = first.leadingComments.filter((comment) => comment.value.includes('@jsx'));
+        if (!isTransformTargetFile(id) || !containsDecorator(code, id)) {
+          return undefined;
         }
+
+        const { transformAsync } = await import('@babel/core');
+        const options: InputOptions = {
+          caller: {
+            name: 'build-ts',
+            supportsDynamicImport: true,
+            supportsExportNamespaceFrom: true,
+            supportsStaticESM: true,
+          },
+          configFile: babelConfigPath,
+          filename: id,
+          sourceMaps: true,
+        };
+        const result = await transformAsync(code, options);
+        if (!result?.code) return undefined;
+
+        return {
+          code: result.code,
+          map: result.map as SourceMapInput,
+        };
       },
     },
   };

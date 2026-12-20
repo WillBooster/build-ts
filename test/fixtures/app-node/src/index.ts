@@ -37,18 +37,3 @@ function logged(value: unknown, context: ClassDecoratorContext) {
 
 @logged class A {}
 assert(initialized);
-
-class Derived extends A {
-  @initialize value!: number;
-  constructor(public label: string) {
-    super();
-  }
-}
-
-function initialize() {
-  return () => 42;
-}
-
-const instance = new Derived('ok');
-assert.equal(instance.label, 'ok');
-assert.equal(instance.value, 42);

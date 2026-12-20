@@ -95,6 +95,7 @@ export async function build(argv: ArgumentsType<AnyBuilderType>, targetCategory:
   const namespace = getNamespace(packageJson);
   const isEsmPackage = packageJson.type === 'module';
 
+  if (verbose) process.env.BUILD_TS_VERBOSE = '1';
   process.env.BUILD_TS_TARGET_CATEGORY = targetCategory;
   process.env.BUILD_TS_TARGET_DETAIL = targetDetail;
 
