@@ -1,4 +1,5 @@
 import type { Plugin } from 'rolldown';
+import { resolveTsconfig } from 'rolldown/experimental';
 
 import { containsDecorator } from './decoratorDetection.js';
 import { getConsoleRemovalExcludedMethods, removeConsolePlugin } from './removeConsolePlugin.js';
@@ -23,12 +24,14 @@ function decoratorsPlugin(): Plugin {
         if (!isTransformTargetFile(id) || !containsDecorator(code, id)) return undefined;
 
         const { transform } = await import('esbuild');
+        const { verbatimModuleSyntax } = resolveTsconfig(id)?.tsconfig.compilerOptions ?? {};
         const result = await transform(code, {
           loader: getParserLang(id),
           jsx: 'preserve',
           sourcefile: id,
           sourcemap: 'external',
           target: 'es2022',
+          tsconfigRaw: { compilerOptions: { verbatimModuleSyntax } },
         });
         return { code: result.code, map: result.map };
       },
