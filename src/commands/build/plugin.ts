@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+
 import type { Plugin } from 'rolldown';
 import { resolveTsconfig } from 'rolldown/experimental';
 
@@ -11,7 +13,7 @@ export function setupPlugins(): Plugin[] {
   if (excludedConsoleMethods) {
     plugins.push(removeConsolePlugin(excludedConsoleMethods));
   }
-  plugins.push(decoratorsPlugin());
+  plugins.push(decoratorsPlugin(), textPlugin());
   return plugins;
 }
 
@@ -34,6 +36,20 @@ function decoratorsPlugin(): Plugin {
           tsconfigRaw: { compilerOptions: { verbatimModuleSyntax } },
         });
         return { code: result.code, map: result.map };
+      },
+    },
+  };
+}
+
+// Rolldown's text module type strips the UTF-8 BOM from spreadsheet templates.
+function textPlugin(): Plugin {
+  return {
+    name: 'text',
+    load: {
+      filter: { id: /\.(csv|txt)$/ },
+      async handler(id) {
+        const content = await readFile(id, 'utf8');
+        return { code: `export default ${JSON.stringify(content)};`, moduleType: 'js' };
       },
     },
   };

@@ -13,7 +13,7 @@ assert(JSON.stringify(compact([0, 1, false, 2, '', 3])) === '[1,2,3]');
 assert(JSON.stringify(concat([1], 2, [3], [4])) === '[1,2,3,4]');
 assert(toASCII('mañana.com') === 'xn--maana-pta.com');
 assert(data.ok);
-assert.equal(csv, 'name,value\n"one,two",3\n');
+assert.equal(csv, '\uFEFFname,value\n"one,two",3\n');
 assert.equal(text, 'こんにちは!\n');
 assert(process.env.A);
 assert(Math.random() ? process.env.A : '0');
