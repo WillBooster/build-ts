@@ -38,7 +38,7 @@ function decoratorsPlugin(): Plugin {
             createParenthesizedExpressions: true,
             plugins: lang === 'tsx' ? ['typescript', 'jsx'] : lang === 'ts' ? ['typescript'] : ['jsx'],
           },
-          plugins: [keepLeadingComments, [decorators, { version: '2023-11' }]],
+          plugins: [keepJsxPragmas, [decorators, { version: '2023-11' }]],
           sourceMaps: true,
         });
         if (!result?.code) return undefined;
@@ -49,14 +49,13 @@ function decoratorsPlugin(): Plugin {
 }
 
 // Rolldown reads JSX pragmas before the first statement. Babel inserts helpers before that statement.
-function keepLeadingComments(): PluginObject {
+function keepJsxPragmas(): PluginObject {
   return {
     visitor: {
       Program({ node }) {
         const first = node.directives[0] ?? node.body[0];
         if (first?.leadingComments) {
-          node.leadingComments = first.leadingComments;
-          first.leadingComments = undefined;
+          node.leadingComments = first.leadingComments.filter((comment) => comment.value.includes('@jsx'));
         }
       },
     },
