@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 
 import type { Plugin } from 'rolldown';
 import { resolveTsconfig } from 'rolldown/experimental';
+import { transform } from 'rolldown/utils';
 
 import { containsDecorator } from './decoratorDetection.js';
 import { getConsoleRemovalExcludedMethods, removeConsolePlugin } from './removeConsolePlugin.js';
@@ -25,17 +26,29 @@ function decoratorsPlugin(): Plugin {
       async handler(code, id) {
         if (!isTransformTargetFile(id) || !containsDecorator(code, id)) return undefined;
 
-        const { transform } = await import('esbuild');
-        const { verbatimModuleSyntax } = resolveTsconfig(id)?.tsconfig.compilerOptions ?? {};
-        const result = await transform(code, {
-          loader: getParserLang(id),
-          jsx: 'preserve',
-          sourcefile: id,
-          sourcemap: 'external',
-          supported: { decorators: false },
-          tsconfigRaw: { compilerOptions: { verbatimModuleSyntax } },
+        const { verbatimModuleSyntax, jsxImportSource } = resolveTsconfig(id)?.tsconfig.compilerOptions ?? {};
+        const js = await transform(id, code, {
+          lang: getParserLang(id),
+          jsx: { runtime: 'automatic', importSource: jsxImportSource },
+          sourcemap: true,
+          tsconfig: { compilerOptions: { verbatimModuleSyntax, useDefineForClassFields: true } },
         });
-        return { code: result.code, map: result.map };
+        if (js.errors.length) this.error(js.errors.map((error) => error.message).join('\n'));
+
+        const [{ transformAsync }, { default: decorators }] = await Promise.all([
+          import('@babel/core'),
+          import('@babel/plugin-proposal-decorators'),
+        ]);
+        const result = await transformAsync(js.code, {
+          babelrc: false,
+          configFile: false,
+          filename: id,
+          inputSourceMap: js.map && { ...js.map, file: id, sources: js.map.sources.map((source) => source ?? id) },
+          plugins: [[decorators, { version: '2023-11' }]],
+          sourceMaps: true,
+        });
+        if (!result?.code) return undefined;
+        return { code: result.code, map: JSON.stringify(result.map) };
       },
     },
   };
