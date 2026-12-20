@@ -3,7 +3,7 @@ import path from 'node:path';
 import { styleText } from 'node:util';
 
 import { rolldown, watch } from 'rolldown';
-import type { OutputOptions, RolldownBuild, RolldownOptions } from 'rolldown';
+import type { OutputOptions, RolldownOptions } from 'rolldown';
 import { onExit } from 'signal-exit';
 import type { PackageJson } from 'type-fest';
 import type { CommandModule } from 'yargs';
@@ -48,11 +48,7 @@ export const functions: CommandModule<unknown, ArgumentsType<typeof functionsBui
   async handler(argv) {
     if (argv.onlyPackageJson) {
       const packageDirPath = path.resolve(argv.package?.toString() ?? '.');
-      const [packageJson, packageJsonPath] = await readPackageJson(packageDirPath);
-      if (!packageJson) {
-        console.error(`Failed to parse package.json (${packageJsonPath}).`);
-        process.exit(1);
-      }
+      const [packageJson] = await readPackageJson(packageDirPath);
       await generatePackageJsonForFunctions(
         resolveOutDirPath(argv, process.cwd(), packageDirPath, undefined, 'functions'),
         packageJson,
@@ -73,19 +69,16 @@ export const lib: CommandModule<unknown, ArgumentsType<typeof libBuilder>> = {
   },
 };
 
+// code-gauge-allow functionCognitiveComplexity -- Keep the mutually exclusive declaration, watch and one-shot paths together.
+// code-gauge-allow functionNcss -- Splitting setup would pass the same project paths and output options through another layer.
 export async function build(argv: ArgumentsType<AnyBuilderType>, targetCategory: TargetCategory): Promise<void> {
   process.env.NODE_ENV ||= 'production';
 
-  // `silent` is stronger than `verbose`.
   const verbose = !argv.silent && argv.verbose;
   const cwd = process.cwd();
 
   const packageDirPath = path.resolve(argv.package?.toString() ?? '.');
   const [packageJson, packageJsonPath] = await readPackageJson(packageDirPath);
-  if (!packageJson) {
-    console.error(`Failed to parse package.json (${packageJsonPath}).`);
-    process.exit(1);
-  }
 
   loadEnvironmentVariablesWithCache(argv, packageDirPath);
 
@@ -102,9 +95,6 @@ export async function build(argv: ArgumentsType<AnyBuilderType>, targetCategory:
   const namespace = getNamespace(packageJson);
   const isEsmPackage = packageJson.type === 'module';
 
-  if (verbose) {
-    process.env.BUILD_TS_VERBOSE = '1';
-  }
   process.env.BUILD_TS_TARGET_CATEGORY = targetCategory;
   process.env.BUILD_TS_TARGET_DETAIL = targetDetail;
 
@@ -151,8 +141,8 @@ export async function build(argv: ArgumentsType<AnyBuilderType>, targetCategory:
   const options: RolldownOptions = {
     checks: { preferBuiltinFeature: false },
     external: createExternalMatcher(argv, targetDetail, packageJson, namespace, packageDirPath),
-    input:
-      targetDetail === 'functions' ? createFunctionsInputEntries(inputs) : inputs,
+    input: targetDetail === 'functions' ? createFunctionsInputEntries(inputs) : inputs,
+    moduleTypes: { '.csv': 'text', '.txt': 'text' },
     plugins: setupPlugins(),
     resolve: bundlerResolveOptions,
     transform: getTransformOptions(argv, packageDirPath),
@@ -161,14 +151,14 @@ export async function build(argv: ArgumentsType<AnyBuilderType>, targetCategory:
 
   const pathToRelativePath = (paths: string | Readonly<string[]>): string[] =>
     (Array.isArray(paths) ? paths : [paths]).map((p) => path.relative(packageDirPath, p));
+  const outputPaths = pathToRelativePath(outputOptionsList.map((opts) => opts.file || opts.dir || '')).join(', ');
   const printBundlingMessage = (inputPaths: string | Readonly<string[]>): void => {
-    const outputPaths = pathToRelativePath(outputOptionsList.map((opts) => opts.file || opts.dir || ''));
     console.info(
       styleText(
         'cyan',
         `Bundles ${styleText('bold', pathToRelativePath(inputPaths).join(', '))} → ${styleText(
           'bold',
-          outputPaths.join(', ')
+          outputPaths
         )}\non ${packageDirPath} ...`
       )
     );
@@ -185,41 +175,32 @@ export async function build(argv: ArgumentsType<AnyBuilderType>, targetCategory:
       pathToRelativePath,
       printBundlingMessage
     );
-  } else {
-    if (!argv.silent) {
-      printBundlingMessage(inputs);
-    }
+    return;
+  }
 
-    let bundle: RolldownBuild | undefined;
-    let buildFailed = false;
-    try {
-      const startTime = Date.now();
-      const _bundle = await rolldown(options);
-      bundle = _bundle;
-      await Promise.all(outputOptionsList.map((opts) => _bundle.write(opts)));
+  if (!argv.silent) printBundlingMessage(inputs);
+  const startTime = Date.now();
+  try {
+    await writeBundles(options, outputOptionsList);
+  } catch (error) {
+    console.error('Failed to build due to:', error);
+    process.exit(1);
+  }
+  if (!argv.silent) {
+    console.info(styleText('green', `Created ${outputPaths} in ${styleText('bold', formatDuration(Date.now() - startTime))}`));
+  }
 
-      if (!argv.silent) {
-        console.info(
-          styleText(
-            'green',
-            `Created ${pathToRelativePath(outputOptionsList.map((opts) => opts.file || opts.dir || '')).join(
-              ', '
-            )} in ${styleText('bold', formatDuration(Date.now() - startTime))}`
-          )
-        );
-      }
-    } catch (error) {
-      buildFailed = true;
-      console.error('Failed to build due to:', error);
-    }
-    await bundle?.close();
-    if (buildFailed) process.exit(1);
+  if (targetCategory === 'lib' && !(await generateDeclarationFiles(argv, packageDirPath, outDirPath, declarationInputs))) {
+    process.exit(1);
+  }
+}
 
-    if (targetDetail !== 'app-node' && targetDetail !== 'functions') {
-      if (!(await generateDeclarationFiles(argv, packageDirPath, outDirPath, declarationInputs))) {
-        process.exit(1);
-      }
-    }
+async function writeBundles(options: RolldownOptions, outputs: OutputOptions[]): Promise<void> {
+  const bundle = await rolldown(options);
+  try {
+    await Promise.all(outputs.map((output) => bundle.write(output)));
+  } finally {
+    await bundle.close();
   }
 }
 

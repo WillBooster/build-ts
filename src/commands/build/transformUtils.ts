@@ -28,7 +28,7 @@ function hasParseError(ast: ReturnType<typeof parseSync>): boolean {
   return ast.errors.some((error) => error.severity === 'Error');
 }
 
-function getParserLang(id: string): 'js' | 'jsx' | 'ts' | 'tsx' {
+export function getParserLang(id: string): 'js' | 'jsx' | 'ts' | 'tsx' {
   if (id.endsWith('.tsx')) return 'tsx';
   if (id.endsWith('.ts') || id.endsWith('.cts') || id.endsWith('.mts')) return 'ts';
   if (id.endsWith('.jsx')) return 'jsx';

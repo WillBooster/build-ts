@@ -4,15 +4,17 @@ import url from 'node:url';
 
 import type { PackageJson } from 'type-fest';
 
-export async function readPackageJson(dirPath: string): Promise<[PackageJson | undefined, string]> {
+export async function readPackageJson(dirPath: string): Promise<[PackageJson, string]> {
   const packageJsonPath = path.join(dirPath, 'package.json');
   try {
     const packageJsonText = await fs.promises.readFile(packageJsonPath, 'utf8');
-    return [JSON.parse(packageJsonText) as PackageJson, packageJsonPath];
+    const packageJson = JSON.parse(packageJsonText) as PackageJson;
+    if (packageJson) return [packageJson, packageJsonPath];
+    throw new Error('Missing package metadata');
   } catch {
-    // do nothing
+    console.error(`Failed to parse package.json (${packageJsonPath}).`);
+    process.exit(1);
   }
-  return [undefined, packageJsonPath];
 }
 
 export function getBuildTsRootPath(): string {
