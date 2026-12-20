@@ -1,8 +1,7 @@
 import { readFile } from 'node:fs/promises';
 
+import type { PluginObject } from '@babel/core';
 import type { Plugin } from 'rolldown';
-import { resolveTsconfig } from 'rolldown/experimental';
-import { transform } from 'rolldown/utils';
 
 import { containsDecorator } from './decoratorDetection.js';
 import { getConsoleRemovalExcludedMethods, removeConsolePlugin } from './removeConsolePlugin.js';
@@ -26,34 +25,39 @@ function decoratorsPlugin(): Plugin {
       async handler(code, id) {
         if (!isTransformTargetFile(id) || !containsDecorator(code, id)) return undefined;
 
-        const { verbatimModuleSyntax, jsx, jsxFactory, jsxFragmentFactory, jsxImportSource } = resolveTsconfig(id)?.tsconfig.compilerOptions ?? {};
-        const lang = getParserLang(id);
-        const js = await transform(id, code, {
-          lang,
-          // JSX without import/export syntax otherwise injects require() even in ESM bundles.
-          sourceType: lang === 'jsx' || lang === 'tsx' ? 'module' : 'unambiguous',
-          jsx: jsx === 'react'
-            ? { runtime: 'classic', pragma: jsxFactory, pragmaFrag: jsxFragmentFactory }
-            : { runtime: 'automatic', importSource: jsxImportSource },
-          sourcemap: true,
-          tsconfig: { compilerOptions: { verbatimModuleSyntax, useDefineForClassFields: true } },
-        });
-        if (js.errors.length) this.error(js.errors.map((error) => error.message).join('\n'));
-
         const [{ transformAsync }, { default: decorators }] = await Promise.all([
           import('@babel/core'),
           import('@babel/plugin-proposal-decorators'),
         ]);
-        const result = await transformAsync(js.code, {
+        const lang = getParserLang(id);
+        const result = await transformAsync(code, {
           babelrc: false,
           configFile: false,
           filename: id,
-          inputSourceMap: js.map && { ...js.map, file: id, sources: js.map.sources.map((source) => source ?? id) },
-          plugins: [[decorators, { version: '2023-11' }]],
+          parserOpts: {
+            createParenthesizedExpressions: true,
+            plugins: lang === 'tsx' ? ['typescript', 'jsx'] : lang === 'ts' ? ['typescript'] : ['jsx'],
+          },
+          plugins: [keepLeadingComments, [decorators, { version: '2023-11' }]],
           sourceMaps: true,
         });
         if (!result?.code) return undefined;
         return { code: result.code, map: JSON.stringify(result.map) };
+      },
+    },
+  };
+}
+
+// Rolldown reads JSX pragmas before the first statement. Babel inserts helpers before that statement.
+function keepLeadingComments(): PluginObject {
+  return {
+    visitor: {
+      Program({ node }) {
+        const first = node.directives[0] ?? node.body[0];
+        if (first?.leadingComments) {
+          node.leadingComments = first.leadingComments;
+          first.leadingComments = undefined;
+        }
       },
     },
   };
