@@ -27,8 +27,11 @@ function decoratorsPlugin(): Plugin {
         if (!isTransformTargetFile(id) || !containsDecorator(code, id)) return undefined;
 
         const { verbatimModuleSyntax, jsx, jsxFactory, jsxFragmentFactory, jsxImportSource } = resolveTsconfig(id)?.tsconfig.compilerOptions ?? {};
+        const lang = getParserLang(id);
         const js = await transform(id, code, {
-          lang: getParserLang(id),
+          lang,
+          // JSX without import/export syntax otherwise injects require() even in ESM bundles.
+          sourceType: lang === 'jsx' || lang === 'tsx' ? 'module' : 'unambiguous',
           jsx: jsx === 'react'
             ? { runtime: 'classic', pragma: jsxFactory, pragmaFrag: jsxFragmentFactory }
             : { runtime: 'automatic', importSource: jsxImportSource },
