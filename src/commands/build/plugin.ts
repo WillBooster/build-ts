@@ -32,7 +32,7 @@ function decoratorsPlugin(): Plugin {
           jsx: 'preserve',
           sourcefile: id,
           sourcemap: 'external',
-          target: 'es2022',
+          supported: { decorators: false },
           tsconfigRaw: { compilerOptions: { verbatimModuleSyntax } },
         });
         return { code: result.code, map: result.map };
