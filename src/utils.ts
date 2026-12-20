@@ -11,9 +11,8 @@ export async function readPackageJson(dirPath: string): Promise<[PackageJson, st
     const packageJson = JSON.parse(packageJsonText) as PackageJson;
     if (packageJson) return [packageJson, packageJsonPath];
     throw new Error('Missing package metadata');
-  } catch {
-    console.error(`Failed to parse package.json (${packageJsonPath}).`);
-    process.exit(1);
+  } catch (error) {
+    throw new Error(`Failed to parse package.json (${packageJsonPath}).`, { cause: error });
   }
 }
 
