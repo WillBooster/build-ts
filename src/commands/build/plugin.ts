@@ -26,10 +26,12 @@ function decoratorsPlugin(): Plugin {
       async handler(code, id) {
         if (!isTransformTargetFile(id) || !containsDecorator(code, id)) return undefined;
 
-        const { verbatimModuleSyntax, jsxImportSource } = resolveTsconfig(id)?.tsconfig.compilerOptions ?? {};
+        const { verbatimModuleSyntax, jsx, jsxFactory, jsxFragmentFactory, jsxImportSource } = resolveTsconfig(id)?.tsconfig.compilerOptions ?? {};
         const js = await transform(id, code, {
           lang: getParserLang(id),
-          jsx: { runtime: 'automatic', importSource: jsxImportSource },
+          jsx: jsx === 'react'
+            ? { runtime: 'classic', pragma: jsxFactory, pragmaFrag: jsxFragmentFactory }
+            : { runtime: 'automatic', importSource: jsxImportSource },
           sourcemap: true,
           tsconfig: { compilerOptions: { verbatimModuleSyntax, useDefineForClassFields: true } },
         });
