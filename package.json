@@ -41,7 +41,7 @@
     "@willbooster/shared-lib-node": "13.10.3",
     "rolldown": "1.5.0",
     "signal-exit": "4.1.0",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "typescript": "7.0.2",
     "yargs": "18.2.1"
   },
@@ -57,7 +57,7 @@
     "@types/node": "26.6.12",
     "@types/yargs": "17.0.35",
     "@willbooster/oxlint-config": "1.4.9",
-    "@willbooster/wb": "24.4.6",
+    "@willbooster/wb": "24.5.0",
     "lefthook": "2.3.2",
     "oxlint": "1.97.0",
     "oxlint-tsgolint": "7.0.2009",

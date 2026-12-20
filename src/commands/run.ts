@@ -23,10 +23,9 @@ export const run: CommandModule<unknown, InferredOptionTypes<typeof builder>> = 
 
     const file = argv.file?.toString() ?? '';
 
-    // cf. https://bun.sh/guides/util/detect-bun
     const isRunningOnBun = process.versions.bun;
     const runtime = isRunningOnBun ? 'bun' : 'node';
-    const args = isRunningOnBun ? ['--bun'] : ['--no-warnings', '--import', 'tsx'];
+    const args = isRunningOnBun ? ['--bun'] : ['--no-warnings', '--import', import.meta.resolve('tsx')];
     if (argv.watch) {
       args.push('--watch');
     }
