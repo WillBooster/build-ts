@@ -496,7 +496,7 @@ process.stdout.write(marker);
     'lib writes bundled packages to loadable paths that do not depend on where they are installed (%s)',
     async (minifyOption) => {
       const outputs: Record<string, string>[] = [];
-      for (const storeDirPath of ['node_modules/.store', '../lib-bundled-store/home/someone/.store']) {
+      for (const storeDirPath of ['node_modules/.store', 'vendor', '../lib-bundled-store/home/someone/.store']) {
         const fixtureDirPath = `.tmp/test-fixtures/lib-bundled${minifyOption}`;
         await fs.promises.rm(fixtureDirPath, { recursive: true, force: true });
         await fs.promises.rm('.tmp/test-fixtures/lib-bundled-store', { recursive: true, force: true });
@@ -532,6 +532,7 @@ export const versions: string[] = [getVersion(), getInnerVersion(), packageJson.
 
         const buildRet = await runBuild(fixtureDirPath, createFixtureCommandEnv(), 'lib', [minifyOption]);
         expect(buildRet.status, buildRet.stderr).toBe(0);
+        expect(buildRet.stderr).not.toContain('SOURCEMAP_BROKEN');
         const loadRet = await spawnAsync(
           'node',
           [
@@ -559,9 +560,9 @@ export const versions: string[] = [getVersion(), getInnerVersion(), packageJson.
         );
       }
 
-      const [output, otherStoreOutput] = outputs;
+      const [output, ...otherStoreOutputs] = outputs;
       expect(Object.keys(output ?? {}).filter((fileName) => fileName.includes('node_modules'))).toEqual([]);
-      expect(otherStoreOutput).toEqual(output);
+      for (const otherStoreOutput of otherStoreOutputs) expect(otherStoreOutput).toEqual(output);
     }
   );
 

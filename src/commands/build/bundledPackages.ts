@@ -35,20 +35,28 @@ export function createPreservedModuleOptions(
     preserveModulesRoot: path.join(realPackageDirPath, 'src'),
     sourcemapPathTransform: (source, sourcemapPath) => {
       const sourcemapDirPath = path.dirname(sourcemapPath);
-      const bundledPath = getBundledPath(realPackageDirPath, path.resolve(sourcemapDirPath, source));
-      return bundledPath
-        ? path.relative(sourcemapDirPath, path.join(realPackageDirPath, 'node_modules', bundledPath))
-        : source;
+      const sourcePath = path.resolve(sourcemapDirPath, source);
+      const bundledPath = getBundledPath(realPackageDirPath, sourcePath);
+      // The output directory may be reached through a symlink, so relate it to the package directory as given: a path
+      // to the real location would lead through the root directory.
+      return path.relative(
+        sourcemapDirPath,
+        path.join(
+          packageDirPath,
+          bundledPath ? path.join('node_modules', bundledPath) : path.relative(realPackageDirPath, sourcePath)
+        )
+      );
     },
   };
 }
 
 /** Returns `<name>@<version>/<path in the package>` for a module that belongs to another package. */
 function getBundledPath(packageDirPath: string, modulePath: string): string | undefined {
-  const segments = path.relative(packageDirPath, modulePath).split(path.sep);
-  if (segments[0] !== '..' && !segments.includes('node_modules')) return undefined;
+  // `src` may contain package.json files of its own, such as templates.
+  if (modulePath.startsWith(path.join(packageDirPath, 'src', path.sep))) return undefined;
 
-  for (let dirPath = path.dirname(modulePath); dirPath !== path.dirname(dirPath); dirPath = path.dirname(dirPath)) {
+  let dirPath = path.dirname(modulePath);
+  for (; dirPath !== packageDirPath && dirPath !== path.dirname(dirPath); dirPath = path.dirname(dirPath)) {
     const packageJsonPath = path.join(dirPath, 'package.json');
     if (!fs.existsSync(packageJsonPath)) continue;
 
@@ -74,7 +82,8 @@ function bundledPathCommentPlugin(packageDirPath: string): Plugin {
       if (!bundledPath) return undefined;
 
       const comment = `// ${path.relative(packageDirPath, facadeModuleId)}\n`;
-      return code.replace(comment, () => `// ${bundledPath}\n`);
+      // The null map tells the bundler that the positions stay valid; without it, the bundler warns about a broken map.
+      return { code: code.replace(comment, () => `// ${bundledPath}\n`), map: null };
     },
   };
 }
