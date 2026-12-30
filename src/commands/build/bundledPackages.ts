@@ -23,7 +23,7 @@ export function createPreservedModuleOptions(
         );
       }
       // A package store outside the repository makes the bundler start names at a directory above it.
-      const stableName = name.split('/').slice(-relativePath.split('/').length).join('/');
+      const stableName = name.split('/').slice(-relativePath.split(path.sep).length).join('/');
       return `${bundledPackage ? `_bundled/${bundledPackage.id}/` : ''}${stableName}${extension}`;
     },
     plugins: [bundledPathCommentPlugin()],
