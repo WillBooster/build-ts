@@ -56,11 +56,11 @@ function getBundledPath(modulePath: string): string | undefined {
 }
 
 function findBundledPackage(modulePath: string): { dirPath: string; id: string } | undefined {
-  const [dirPath, name] = /^.*\/node_modules\/((?:@[^/]+\/)?[^/]+)(?=\/)/.exec(modulePath) ?? [];
-  if (!dirPath || !name) return undefined;
+  const [dirPath, directoryName] = /^.*\/node_modules\/((?:@[^/]+\/)?[^/]+)(?=\/)/.exec(modulePath) ?? [];
+  if (!dirPath || !directoryName) return undefined;
 
   // Packages may contain a `node_modules` directory with files only, written by bundlers that preserve modules.
-  const version = readPackageJsonIfExists(dirPath)?.version;
+  const { name = directoryName, version } = readPackageJsonIfExists(dirPath) ?? {};
   return { dirPath, id: version ? `${name}@${version}` : name };
 }
 
