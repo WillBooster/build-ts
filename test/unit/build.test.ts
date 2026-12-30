@@ -534,6 +534,8 @@ export const versions: string[] = [getVersion(), getInnerVersion(), packageJson.
         const buildRet = await runBuild(fixtureDirPath, createFixtureCommandEnv(), 'lib', [minifyOption]);
         expect(buildRet.status, buildRet.stderr).toBe(0);
         expect(buildRet.stderr).not.toContain('SOURCEMAP_BROKEN');
+        // Node would load packages that were not bundled from here.
+        await fs.promises.rm(`${fixtureDirPath}/node_modules`, { recursive: true });
         const loadRet = await spawnAsync(
           'node',
           [
