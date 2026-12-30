@@ -1,11 +1,18 @@
-import { sharedOptionsBuilder } from '../../sharedOptionsBuilder.js';
+import type { Args, Options, Positionals } from '@willbooster/args';
 
-export const builder = {
-  ...sharedOptionsBuilder,
+import { sharedOptions } from '../../sharedOptions.js';
+
+export const buildPositionals = {
+  package: { description: 'Package directory. Defaults to the current directory.', type: 'string' },
+} as const satisfies Positionals;
+
+const buildOptions = {
+  ...sharedOptions,
   input: {
     description:
       'Paths or glob patterns (e.g. "src/**/*.ts") of source code files to be built. The first file is main. If no option is given, "src/index.{ts,tsx,cts,mts}" from package directory is targeted.',
-    type: 'array',
+    type: 'string',
+    multiple: 'greedy',
     alias: 'i',
   },
   minify: {
@@ -20,7 +27,8 @@ export const builder = {
   },
   external: {
     description: 'Additional external dependencies.',
-    type: 'array',
+    type: 'string',
+    multiple: 'greedy',
   },
   outDir: {
     description: 'Output directory. Defaults to "dist" in the package directory.',
@@ -29,9 +37,10 @@ export const builder = {
   },
   inline: {
     description: 'Environment variables to be inlined.',
-    type: 'array',
+    type: 'string',
+    multiple: 'greedy',
   },
-  'auto-inline': {
+  autoInline: {
     description: 'Inline environment variables defined at env files.',
     type: 'boolean',
     default: false,
@@ -41,27 +50,27 @@ export const builder = {
     type: 'boolean',
     alias: 'w',
   },
-} as const;
+} as const satisfies Options;
 
-export const appBuilder = {
-  ...builder,
+export const appOptions = {
+  ...buildOptions,
   moduleType: {
     description: 'esm, cjs, or either (default).',
     type: 'string',
     alias: 'm',
   },
-} as const;
+} as const satisfies Options;
 
-export const functionsBuilder = {
-  ...appBuilder,
+export const functionsOptions = {
+  ...appOptions,
   onlyPackageJson: {
     description: 'Whether to generate only package.json.',
     type: 'boolean',
   },
-} as const;
+} as const satisfies Options;
 
-export const libBuilder = {
-  ...builder,
+export const libOptions = {
+  ...buildOptions,
   moduleType: {
     description: 'esm, cjs, either, or both (default).',
     type: 'string',
@@ -72,6 +81,7 @@ export const libBuilder = {
     type: 'boolean',
     default: false,
   },
-} as const;
+} as const satisfies Options;
 
-export type AnyBuilderType = typeof appBuilder | typeof functionsBuilder | typeof libBuilder;
+/** The arguments that every build command receives. */
+export type BuildArgs = Args<typeof appOptions, typeof buildPositionals>;
