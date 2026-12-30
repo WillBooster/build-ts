@@ -25,8 +25,8 @@ export function createPreservedModuleOptions(
       if (bundledPath) return `_bundled/${toChunkName(bundledPath)}${extension}`;
 
       // A bundled package outside the project turns the names of the library's files outside `src` into longer paths.
-      const relativePath = path.relative(realPackageDirPath, facadeModuleId);
-      return name.split('/').length > relativePath.split(path.sep).length
+      const relativePath = toPosixPath(path.relative(realPackageDirPath, facadeModuleId));
+      return name.split('/').length > relativePath.split('/').length
         ? `${toChunkName(relativePath)}${extension}`
         : `[name]${extension}`;
     },
@@ -41,22 +41,28 @@ export function createPreservedModuleOptions(
       const sourcemapDirPath = path.dirname(sourcemapPath);
       const sourcePath = path.resolve(sourcemapDirPath, source);
       const bundledPath = getBundledPath(realPackageDirPath, sourcePath);
-      if (bundledPath) return path.join(path.relative(sourcemapDirPath, outDirPath), '..', 'node_modules', bundledPath);
+      if (bundledPath) {
+        return toPosixPath(path.join(path.relative(sourcemapDirPath, outDirPath), '..', 'node_modules', bundledPath));
+      }
 
       // The output directory may be reached through a symlink, so relate it to the package directory as given: a path
       // to the real location would lead through the root directory.
-      return path.relative(sourcemapDirPath, path.join(packageDirPath, path.relative(realPackageDirPath, sourcePath)));
+      return toPosixPath(
+        path.relative(sourcemapDirPath, path.join(packageDirPath, path.relative(realPackageDirPath, sourcePath)))
+      );
     },
   };
 }
 
 /** Returns `<name>@<version>/<path in the package>` for a module that belongs to another package. */
-function getBundledPath(packageDirPath: string, modulePath: string): string | undefined {
+function getBundledPath(nativePackageDirPath: string, nativeModulePath: string): string | undefined {
+  const packageDirPath = toPosixPath(nativePackageDirPath);
+  const modulePath = toPosixPath(nativeModulePath);
   const bundledPackage = findInstalledPackage(packageDirPath, modulePath) ?? findLinkedPackage(packageDirPath, modulePath);
   if (!bundledPackage) return undefined;
 
   const { dirPath, name, version } = bundledPackage;
-  return `${name}${version ? `@${version}` : ''}/${path.relative(dirPath, modulePath)}`;
+  return `${name}${version ? `@${version}` : ''}/${toPosixPath(path.relative(dirPath, modulePath))}`;
 }
 
 interface BundledPackage {
@@ -93,6 +99,10 @@ function readPackageJsonIfExists(dirPath: string): PackageJson | undefined {
   return fs.existsSync(packageJsonPath) ? JSON.parse(fs.readFileSync(packageJsonPath, 'utf8')) : undefined;
 }
 
+function toPosixPath(filePath: string): string {
+  return filePath.replaceAll(path.sep, '/');
+}
+
 function toChunkName(filePath: string): string {
   // The bundler would replace placeholders in file names such as `[name].js`.
   return filePath.replace(/\.[cm]?[jt]sx?$/, '').replaceAll(/[[\]]/g, '_');
@@ -106,7 +116,7 @@ function bundledPathCommentPlugin(packageDirPath: string): Plugin {
       const bundledPath = facadeModuleId && getBundledPath(packageDirPath, facadeModuleId);
       if (!bundledPath) return undefined;
 
-      const comment = `// ${path.relative(packageDirPath, facadeModuleId)}\n`;
+      const comment = `// ${toPosixPath(path.relative(packageDirPath, facadeModuleId))}\n`;
       // The null map tells the bundler that the positions stay valid; without it, the bundler warns about a broken map.
       return { code: code.replace(comment, () => `// ${bundledPath}\n`), map: null };
     },
