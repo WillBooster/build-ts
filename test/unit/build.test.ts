@@ -350,6 +350,7 @@ process.stdout.write(mod.marker);
         type: 'module',
         dependencies: { 'external-dep': 'file:./packages/external-dep' },
         devDependencies: {
+          'callable-dep': 'file:./packages/callable-dep',
           'cjs-dep': 'file:./packages/cjs-dep',
           'dual-dep': 'file:./packages/dual-dep',
         },
@@ -359,16 +360,25 @@ process.stdout.write(mod.marker);
       'packages/cjs-dep/package.json': JSON.stringify({ name: 'cjs-dep', version: '1.0.0' }),
       'packages/cjs-dep/index.js': `const os = require('os');
 const path = require('node:path');
-exports.describe = () => [typeof os.cpus, path.posix.join('a', 'b'), require('external-dep').marker].join();
+const call = require('callable-dep');
+exports.describe = () => [typeof os.cpus, path.posix.join('a', 'b'), require('external-dep').marker, call()].join();
 `,
-      'packages/dual-dep/package.json': JSON.stringify({
-        name: 'dual-dep',
+      'packages/callable-dep/package.json': JSON.stringify({
+        name: 'callable-dep',
         version: '1.0.0',
         browser: 'browser.js',
         main: 'main.js',
         module: 'module.js',
       }),
-      'packages/dual-dep/browser.js': `export default () => 'browser';\n`,
+      'packages/callable-dep/browser.js': `module.exports = () => 'called';\n`,
+      'packages/callable-dep/main.js': `module.exports = () => 'called';\n`,
+      'packages/callable-dep/module.js': `export default () => 'called';\n`,
+      'packages/dual-dep/package.json': JSON.stringify({
+        name: 'dual-dep',
+        version: '1.0.0',
+        main: 'main.js',
+        module: 'module.js',
+      }),
       'packages/dual-dep/main.js': `Object.defineProperty(exports, '__esModule', { value: true });
 exports.default = () => 'main';
 `,
@@ -396,7 +406,9 @@ exports.default = () => 'main';
         cwd: fixtureDirPath,
         env: { ...process.env, NODE_ENV: 'runtime' },
       });
-      expect(execRet.stdout, execRet.stderr).toBe(`${name} function,a/b,external function module ${inlinedNodeEnv}`);
+      expect(execRet.stdout, execRet.stderr).toBe(
+        `${name} function,a/b,external,called function module ${inlinedNodeEnv}`
+      );
       expect(execRet.stderr).toContain(`src/${name}.ts:8:`);
     }
   });

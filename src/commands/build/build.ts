@@ -218,8 +218,9 @@ function getPlatformOptions(
 
   return {
     platform: 'node',
-    // The Node platform prefers `main`, whose CommonJS default exports have a different shape in ESM importers.
-    resolve: { ...bundlerResolveOptions, mainFields: ['module', 'main'] },
+    // One order serves both `import` and `require()`. Putting `main` first breaks default imports of transpiled
+    // CommonJS, and dropping `browser` gives `require('node-fetch')` an ES module namespace instead of a function.
+    resolve: { ...bundlerResolveOptions, mainFields: ['browser', 'module', 'main'] },
     transform: {
       ...transform,
       // The Node platform does not inline NODE_ENV, so an app deployed without it would run in development mode.
