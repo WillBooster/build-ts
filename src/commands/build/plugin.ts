@@ -72,8 +72,9 @@ function textPlugin(): Plugin {
   };
 }
 
-// `platform: 'node'` also provides `require`, but it adds the `node` export condition as well, so a package's Node build
-// can end up importing the browser build of a package without export conditions (e.g. axios and form-data).
+// `platform: 'node'` also provides `require`, but it changes module resolution: preferring `main` breaks default imports of
+// transpiled CommonJS. Restoring the browser-first `mainFields` does not undo it, because the `node` export condition stays
+// and Node builds then import browser builds (e.g. axios loads the browser build of form-data and crashes).
 function nodeRequirePlugin(): Plugin {
   return {
     name: 'node-require',
