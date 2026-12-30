@@ -22,13 +22,12 @@ export function createPreservedModuleOptions(
       if (!facadeModuleId || !path.isAbsolute(facadeModuleId)) return `[name]${extension}`;
 
       const bundledPath = getBundledPath(realPackageDirPath, facadeModuleId);
-      // The bundler would replace placeholders in file names such as `[name].js`.
-      if (bundledPath) return `_bundled/${removeSourceExtension(bundledPath).replaceAll(/[[\]]/g, '_')}${extension}`;
+      if (bundledPath) return `_bundled/${toChunkName(bundledPath)}${extension}`;
 
       // A bundled package outside the project turns the names of the library's files outside `src` into longer paths.
       const relativePath = path.relative(realPackageDirPath, facadeModuleId);
       return name.split('/').length > relativePath.split(path.sep).length
-        ? `${removeSourceExtension(relativePath)}${extension}`
+        ? `${toChunkName(relativePath)}${extension}`
         : `[name]${extension}`;
     },
     // Minification removes the comments by itself.
@@ -94,8 +93,9 @@ function readPackageJsonIfExists(dirPath: string): PackageJson | undefined {
   return fs.existsSync(packageJsonPath) ? JSON.parse(fs.readFileSync(packageJsonPath, 'utf8')) : undefined;
 }
 
-function removeSourceExtension(filePath: string): string {
-  return filePath.replace(/\.[cm]?[jt]sx?$/, '');
+function toChunkName(filePath: string): string {
+  // The bundler would replace placeholders in file names such as `[name].js`.
+  return filePath.replace(/\.[cm]?[jt]sx?$/, '').replaceAll(/[[\]]/g, '_');
 }
 
 // The bundler starts each module with a comment that holds its path relative to the working directory.
