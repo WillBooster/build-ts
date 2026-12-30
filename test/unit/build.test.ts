@@ -492,6 +492,106 @@ process.stdout.write(marker);
     expect(execRet.status).toBe(0);
   });
 
+  it.each(['--minify', '--no-minify'])(
+    'lib writes bundled packages to loadable paths that do not depend on where they are installed (%s)',
+    async (minifyOption) => {
+      const outputs: Record<string, string>[] = [];
+      for (const storeDirPath of ['node_modules/.store', `../lib-bundled-store${minifyOption}/home/someone/.store`]) {
+        const fixtureDirPath = `.tmp/test-fixtures/lib-bundled${minifyOption}`;
+        await fs.promises.rm(fixtureDirPath, { recursive: true, force: true });
+        await fs.promises.rm(`.tmp/test-fixtures/lib-bundled-store${minifyOption}`, { recursive: true, force: true });
+        await writeFixtureFiles(fixtureDirPath, {
+          '.git': '',
+          'package.json': JSON.stringify({ name: 'bundling-lib', version: '3.2.1', type: 'module' }),
+          'tsconfig.json': JSON.stringify({
+            compilerOptions: { module: 'nodenext', resolveJsonModule: true, strict: true, target: 'es2024' },
+          }),
+          'src/index.ts': `import { getVersion } from 'dup';
+import { getInnerVersion } from '@scope/user';
+import packageJson from '../package.json' with { type: 'json' };
+
+export const versions: string[] = [getVersion(), getInnerVersion(), packageJson.version];
+`,
+        });
+        const storePath = path.resolve(fixtureDirPath, storeDirPath);
+        await writeFixtureFiles(storePath, {
+          ...createStorePackage('dup', '1.0.0', "export const getVersion = () => 'dup1' + process.pid * 0;\n"),
+          ...createStorePackage('dup', '2.0.0', "export const getVersion = () => 'dup2' + process.pid * 0;\n"),
+          ...createStorePackage(
+            '@scope/user',
+            '1.0.0',
+            "import { getVersion } from 'dup';\nexport const getInnerVersion = () => getVersion();\n"
+          ),
+        });
+        const linkPackage = async (target: string, linkPath: string): Promise<void> => {
+          await fs.promises.mkdir(path.dirname(linkPath), { recursive: true });
+          await fs.promises.symlink(path.join(storePath, target), linkPath);
+        };
+        await linkPackage(getStorePackagePath('dup', '2.0.0'), `${fixtureDirPath}/node_modules/dup`);
+        await linkPackage(getStorePackagePath('dup', '1.0.0'), `${storePath}/@scope/user-1.0.0/node_modules/dup`);
+        await linkPackage(getStorePackagePath('@scope/user', '1.0.0'), `${fixtureDirPath}/node_modules/@scope/user`);
+
+        const buildRet = await runBuild(fixtureDirPath, createFixtureCommandEnv(), 'lib', [minifyOption]);
+        expect(buildRet.status, buildRet.stderr).toBe(0);
+        expect(buildRet.stderr).not.toContain('SOURCEMAP_BROKEN');
+        // Node would load packages that were not bundled from here.
+        await fs.promises.rm(`${fixtureDirPath}/node_modules`, { recursive: true });
+        const loadRet = await spawnAsync(
+          'node',
+          [
+            '--no-experimental-detect-module',
+            '-e',
+            `import('./dist/index.js').then((esm) => console.log(esm.versions.join(), require('./dist/index.cjs').versions.join()));`,
+          ],
+          { cwd: fixtureDirPath }
+        );
+        expect(loadRet.stdout.trim(), loadRet.stderr).toBe('dup20,dup10,3.2.1 dup20,dup10,3.2.1');
+
+        const distFileNames = await fs.promises.readdir(`${fixtureDirPath}/dist`, { recursive: true });
+        outputs.push(
+          Object.fromEntries(
+            await Promise.all(
+              distFileNames
+                .filter((fileName) => fs.statSync(`${fixtureDirPath}/dist/${fileName}`).isFile())
+                .toSorted()
+                .map(async (fileName) => [
+                  fileName,
+                  await fs.promises.readFile(`${fixtureDirPath}/dist/${fileName}`, 'utf8'),
+                ])
+            )
+          )
+        );
+      }
+
+      const [output, ...otherStoreOutputs] = outputs;
+      expect(Object.keys(output ?? {}).filter((fileName) => fileName.includes('node_modules'))).toEqual([]);
+      for (const otherStoreOutput of otherStoreOutputs) expect(otherStoreOutput).toEqual(output);
+    }
+  );
+
+  it('lib refuses to bundle files outside the repository', async () => {
+    const fixtureDirPath = '.tmp/test-fixtures/lib-outside-link/lib';
+    const checkoutDirPath = '.tmp/test-fixtures/lib-outside-link/home/someone/tools';
+    await fs.promises.rm(path.dirname(fixtureDirPath), { recursive: true, force: true });
+    await writeFixtureFiles(fixtureDirPath, {
+      '.git': '',
+      'package.json': JSON.stringify({ name: 'linking-lib', type: 'module' }),
+      'tsconfig.json': JSON.stringify({ compilerOptions: { module: 'nodenext', target: 'es2024' } }),
+      'src/index.ts': "export { value } from 'tools';\n",
+    });
+    await writeFixtureFiles(checkoutDirPath, {
+      'package.json': JSON.stringify({ name: 'tools', version: '1.0.0', type: 'module', main: 'index.js' }),
+      'index.js': 'export const value = process.pid;\n',
+      'index.d.ts': 'export declare const value: number;\n',
+    });
+    await fs.promises.mkdir(`${fixtureDirPath}/node_modules`);
+    await fs.promises.symlink(path.resolve(checkoutDirPath), `${fixtureDirPath}/node_modules/tools`);
+
+    const buildRet = await runBuild(fixtureDirPath, createFixtureCommandEnv(), 'lib', ['--module-type', 'esm']);
+    expect(buildRet.status).not.toBe(0);
+    expect(buildRet.stderr).toContain('it is outside the repository');
+  });
+
   it('lib-react', async () => {
     const dirName = 'lib-react';
     await buildWithCommand(dirName, 'lib', '--module-type', 'both');
@@ -838,6 +938,27 @@ throw new Error('traced');
 `;
 }
 
+function createStorePackage(name: string, version: string, code: string): Record<string, string> {
+  const packagePath = getStorePackagePath(name, version);
+  return {
+    [`${packagePath}/package.json`]: JSON.stringify({
+      name,
+      version,
+      type: 'module',
+      exports: { types: './index.d.ts', default: './lib/index.js' },
+    }),
+    [`${packagePath}/index.d.ts`]:
+      'export declare function getVersion(): string;\nexport declare function getInnerVersion(): string;\n',
+    [`${packagePath}/lib/index.js`]: code,
+    // Published packages may have subdirectories with a package.json of their own (e.g. preact/hooks).
+    [`${packagePath}/lib/package.json`]: JSON.stringify({ name: 'inner', version: '0.1.0', type: 'module' }),
+  };
+}
+
+function getStorePackagePath(name: string, version: string): string {
+  return `${name}-${version}/node_modules/${name}`;
+}
+
 async function writeFixtureFiles(fixtureDirPath: string, files: Record<string, string>): Promise<void> {
   for (const [filePath, content] of Object.entries(files)) {
     await fs.promises.mkdir(path.dirname(`${fixtureDirPath}/${filePath}`), { recursive: true });
@@ -891,7 +1012,6 @@ async function spawnBuild(
   subCommand: string,
   options: string[]
 ): Promise<Awaited<ReturnType<typeof spawnAsync>>> {
-  const absolutePackagePath = path.resolve(packagePath);
   await fs.promises.rm(`${packagePath}/node_modules`, { recursive: true, force: true });
   const installRet = await spawnAsync('bun', ['install', `--config=${bunfigPath}`], {
     cwd: packagePath,
@@ -899,8 +1019,17 @@ async function spawnBuild(
     stdio: 'inherit',
   });
   expect(installRet.status).toBe(0);
+  return runBuild(packagePath, fixtureEnv, subCommand, options);
+}
+
+async function runBuild(
+  packagePath: string,
+  fixtureEnv: NodeJS.ProcessEnv,
+  subCommand: string,
+  options: string[]
+): Promise<Awaited<ReturnType<typeof spawnAsync>>> {
   // stderr is piped so that a failure can be attributed to the guard that rejected it.
-  return spawnAsync('bun', ['run', 'start', subCommand, absolutePackagePath, ...options], {
+  return spawnAsync('bun', ['run', 'start', subCommand, path.resolve(packagePath), ...options], {
     env: fixtureEnv,
     stdio: ['inherit', 'inherit', 'pipe'],
   });

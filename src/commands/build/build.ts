@@ -16,6 +16,7 @@ import { formatDateTime, formatDuration, getNamespace, readPackageJson } from '.
 import type { AnyBuilderType, builder } from './builder.js';
 import { appBuilder, functionsBuilder, libBuilder } from './builder.js';
 import { handleError } from './bundlerLogger.js';
+import { createPreservedModuleOptions } from './bundledPackages.js';
 import { createExternalMatcher } from './externals.js';
 import { setupPlugins } from './plugin.js';
 import { generateDeclarationFiles } from './typeScript.js';
@@ -528,24 +529,20 @@ function getOutputOptionsList(
   // esm package, the format that does not match the package type uses .cjs or .mjs instead of .js.
   if (moduleType === 'cjs' || moduleType === 'both' || (moduleType === 'either' && !isEsmPackage)) {
     outputOptionsList.push({
+      ...createPreservedModuleOptions(packageDirPath, outDirPath, isEsmPackage ? '.cjs' : '.js'),
       dir: outDirPath,
-      entryFileNames: isEsmPackage ? '[name].cjs' : '[name].js',
       format: 'commonjs',
       minify: argv.minify,
-      preserveModules: true,
-      preserveModulesRoot: path.join(packageDirPath, 'src'),
       sourcemap: argv.sourcemap,
       strict: true,
     });
   }
   if (moduleType === 'esm' || moduleType === 'both' || (moduleType === 'either' && isEsmPackage)) {
     outputOptionsList.push({
+      ...createPreservedModuleOptions(packageDirPath, outDirPath, isEsmPackage ? '.js' : '.mjs'),
       dir: outDirPath,
-      entryFileNames: isEsmPackage ? '[name].js' : '[name].mjs',
       format: 'module',
       minify: argv.minify,
-      preserveModules: true,
-      preserveModulesRoot: path.join(packageDirPath, 'src'),
       sourcemap: argv.sourcemap,
     });
   }
