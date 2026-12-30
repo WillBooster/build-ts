@@ -496,10 +496,10 @@ process.stdout.write(marker);
     'lib writes bundled packages to loadable paths that do not depend on where they are installed (%s)',
     async (minifyOption) => {
       const outputs: Record<string, string>[] = [];
-      for (const storeDirPath of ['node_modules/.store', '../lib-bundled-store/home/someone/.store']) {
+      for (const storeDirPath of ['node_modules/.store', `../lib-bundled-store${minifyOption}/home/someone/.store`]) {
         const fixtureDirPath = `.tmp/test-fixtures/lib-bundled${minifyOption}`;
         await fs.promises.rm(fixtureDirPath, { recursive: true, force: true });
-        await fs.promises.rm('.tmp/test-fixtures/lib-bundled-store', { recursive: true, force: true });
+        await fs.promises.rm(`.tmp/test-fixtures/lib-bundled-store${minifyOption}`, { recursive: true, force: true });
         await writeFixtureFiles(fixtureDirPath, {
           '.git': '',
           'package.json': JSON.stringify({ name: 'bundling-lib', version: '3.2.1', type: 'module' }),
