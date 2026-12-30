@@ -20,7 +20,7 @@
     "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
-    "build": "wb buildIfNeeded --command 'bun run start app && cat node_modules/@willbooster/args/LICENSE node_modules/@willbooster/args/NOTICE > dist/THIRD-PARTY-NOTICES.txt'",
+    "build": "wb buildIfNeeded --output dist/index.js dist/THIRD-PARTY-NOTICES.txt --command 'bun run start app && cat node_modules/@willbooster/args/LICENSE node_modules/@willbooster/args/NOTICE > dist/THIRD-PARTY-NOTICES.txt'",
     "cleanup": "bun wb lint --fix --format",
     "format": "bun wb lint --format",
     "lint": "bun wb lint",
