@@ -496,7 +496,11 @@ process.stdout.write(marker);
     'lib writes bundled packages to loadable paths that do not depend on where they are installed (%s)',
     async (minifyOption) => {
       const outputs: Record<string, string>[] = [];
-      for (const storeDirPath of ['node_modules/.store', 'vendor', '../lib-bundled-store/home/someone/.store']) {
+      for (const [storeDirPath, isLinked] of [
+        ['node_modules/.store', false],
+        ['vendor', true],
+        ['../lib-bundled-store/home/someone/.store', false],
+      ] as const) {
         const fixtureDirPath = `.tmp/test-fixtures/lib-bundled${minifyOption}`;
         await fs.promises.rm(fixtureDirPath, { recursive: true, force: true });
         await fs.promises.rm('.tmp/test-fixtures/lib-bundled-store', { recursive: true, force: true });
@@ -514,9 +518,20 @@ export const versions: string[] = [getVersion(), getInnerVersion(), packageJson.
         });
         const storePath = path.resolve(fixtureDirPath, storeDirPath);
         await writeFixtureFiles(storePath, {
-          ...createStorePackage('dup', '1.0.0', "export const getVersion = () => 'dup1' + process.pid * 0;\n"),
-          ...createStorePackage('dup', '2.0.0', "export const getVersion = () => 'dup2' + process.pid * 0;\n"),
           ...createStorePackage(
+            isLinked,
+            'dup',
+            '1.0.0',
+            "export const getVersion = () => 'dup1' + process.pid * 0;\n"
+          ),
+          ...createStorePackage(
+            isLinked,
+            'dup',
+            '2.0.0',
+            "export const getVersion = () => 'dup2' + process.pid * 0;\n"
+          ),
+          ...createStorePackage(
+            isLinked,
             '@scope/user',
             '1.0.0',
             "import { getVersion } from 'dup';\nexport const getInnerVersion = () => getVersion();\n"
@@ -526,9 +541,10 @@ export const versions: string[] = [getVersion(), getInnerVersion(), packageJson.
           await fs.promises.mkdir(path.dirname(linkPath), { recursive: true });
           await fs.promises.symlink(path.join(storePath, target), linkPath);
         };
-        await linkPackage('dup-2.0.0/node_modules/dup', `${fixtureDirPath}/node_modules/dup`);
-        await linkPackage('dup-1.0.0/node_modules/dup', `${storePath}/@scope/user-1.0.0/node_modules/dup`);
-        await linkPackage('@scope/user-1.0.0/node_modules/@scope/user', `${fixtureDirPath}/node_modules/@scope/user`);
+        const getTarget = (name: string, version: string): string => getStorePackagePath(isLinked, name, version);
+        await linkPackage(getTarget('dup', '2.0.0'), `${fixtureDirPath}/node_modules/dup`);
+        await linkPackage(getTarget('dup', '1.0.0'), `${storePath}/@scope/user-1.0.0/node_modules/dup`);
+        await linkPackage(getTarget('@scope/user', '1.0.0'), `${fixtureDirPath}/node_modules/@scope/user`);
 
         const buildRet = await runBuild(fixtureDirPath, createFixtureCommandEnv(), 'lib', [minifyOption]);
         expect(buildRet.status, buildRet.stderr).toBe(0);
@@ -912,18 +928,27 @@ throw new Error('traced');
 `;
 }
 
-function createStorePackage(name: string, version: string, code: string): Record<string, string> {
+function createStorePackage(isLinked: boolean, name: string, version: string, code: string): Record<string, string> {
+  const packagePath = getStorePackagePath(isLinked, name, version);
   return {
-    [`${name}-${version}/node_modules/${name}/package.json`]: JSON.stringify({
+    [`${packagePath}/package.json`]: JSON.stringify({
       name,
       version,
       type: 'module',
       exports: { types: './index.d.ts', default: './lib/index.js' },
     }),
-    [`${name}-${version}/node_modules/${name}/index.d.ts`]:
+    [`${packagePath}/index.d.ts`]:
       'export declare function getVersion(): string;\nexport declare function getInnerVersion(): string;\n',
-    [`${name}-${version}/node_modules/${name}/lib/index.js`]: code,
+    [`${packagePath}/lib/index.js`]: code,
+    // Published packages may have subdirectories with a package.json of their own (e.g. preact/hooks).
+    ...(!isLinked && {
+      [`${packagePath}/lib/package.json`]: JSON.stringify({ name: 'inner', version: '0.1.0', type: 'module' }),
+    }),
   };
+}
+
+function getStorePackagePath(isLinked: boolean, name: string, version: string): string {
+  return isLinked ? `${name}-${version}` : `${name}-${version}/node_modules/${name}`;
 }
 
 async function writeFixtureFiles(fixtureDirPath: string, files: Record<string, string>): Promise<void> {

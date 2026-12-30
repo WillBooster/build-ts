@@ -11,6 +11,7 @@ import type { PackageJson } from 'type-fest';
  */
 export function createPreservedModuleOptions(
   packageDirPath: string,
+  outDirPath: string,
   extension: string,
   minify: boolean | undefined
 ): OutputOptions {
@@ -21,7 +22,8 @@ export function createPreservedModuleOptions(
       if (!facadeModuleId || !path.isAbsolute(facadeModuleId)) return `[name]${extension}`;
 
       const bundledPath = getBundledPath(realPackageDirPath, facadeModuleId);
-      if (bundledPath) return `_bundled/${removeSourceExtension(bundledPath)}${extension}`;
+      // The bundler would replace placeholders in file names such as `[name].js`.
+      if (bundledPath) return `_bundled/${removeSourceExtension(bundledPath).replaceAll(/[[\]]/g, '_')}${extension}`;
 
       // A bundled package outside the project turns the names of the library's files outside `src` into longer paths.
       const relativePath = path.relative(realPackageDirPath, facadeModuleId);
@@ -33,40 +35,63 @@ export function createPreservedModuleOptions(
     plugins: minify ? [] : [bundledPathCommentPlugin(realPackageDirPath)],
     preserveModules: true,
     preserveModulesRoot: path.join(realPackageDirPath, 'src'),
+    // The default depends on whether the real path contains `node_modules`.
+    sourcemapIgnoreList: (source, sourcemapPath) =>
+      getBundledPath(realPackageDirPath, path.resolve(path.dirname(sourcemapPath), source)) !== undefined,
     sourcemapPathTransform: (source, sourcemapPath) => {
       const sourcemapDirPath = path.dirname(sourcemapPath);
       const sourcePath = path.resolve(sourcemapDirPath, source);
       const bundledPath = getBundledPath(realPackageDirPath, sourcePath);
+      if (bundledPath) return path.join(path.relative(sourcemapDirPath, outDirPath), '..', 'node_modules', bundledPath);
+
       // The output directory may be reached through a symlink, so relate it to the package directory as given: a path
       // to the real location would lead through the root directory.
-      return path.relative(
-        sourcemapDirPath,
-        path.join(
-          packageDirPath,
-          bundledPath ? path.join('node_modules', bundledPath) : path.relative(realPackageDirPath, sourcePath)
-        )
-      );
+      return path.relative(sourcemapDirPath, path.join(packageDirPath, path.relative(realPackageDirPath, sourcePath)));
     },
   };
 }
 
 /** Returns `<name>@<version>/<path in the package>` for a module that belongs to another package. */
 function getBundledPath(packageDirPath: string, modulePath: string): string | undefined {
+  const bundledPackage = findInstalledPackage(packageDirPath, modulePath) ?? findLinkedPackage(packageDirPath, modulePath);
+  if (!bundledPackage) return undefined;
+
+  const { dirPath, name, version } = bundledPackage;
+  return `${name}${version ? `@${version}` : ''}/${path.relative(dirPath, modulePath)}`;
+}
+
+interface BundledPackage {
+  dirPath: string;
+  name: string;
+  version?: string;
+}
+
+// The location decides here because packages may have subdirectories with a named package.json (e.g. preact/hooks).
+function findInstalledPackage(packageDirPath: string, modulePath: string): BundledPackage | undefined {
+  const [dirPath, installedName] = /^.*\/node_modules\/((?:@[^/]+\/)?[^/.@][^/]*)(?=\/)/.exec(modulePath) ?? [];
+  // The library itself may be below `node_modules`.
+  if (!dirPath || !installedName || `${packageDirPath}/`.startsWith(`${dirPath}/`)) return undefined;
+
+  const { name = installedName, version } = readPackageJsonIfExists(dirPath) ?? {};
+  return { dirPath, name, version };
+}
+
+function findLinkedPackage(packageDirPath: string, modulePath: string): BundledPackage | undefined {
   // `src` may contain package.json files of its own, such as templates.
-  if (modulePath.startsWith(path.join(packageDirPath, 'src', path.sep))) return undefined;
+  if (modulePath.startsWith(`${packageDirPath}/src/`)) return undefined;
 
   let dirPath = path.dirname(modulePath);
   for (; dirPath !== packageDirPath && dirPath !== path.dirname(dirPath); dirPath = path.dirname(dirPath)) {
-    const packageJsonPath = path.join(dirPath, 'package.json');
-    if (!fs.existsSync(packageJsonPath)) continue;
-
-    const { name, version }: PackageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
-    // Packages may contain further package.json files that only set `type`.
-    if (!name) continue;
-
-    return `${name}${version ? `@${version}` : ''}/${path.relative(dirPath, modulePath)}`;
+    const { name, version } = readPackageJsonIfExists(dirPath) ?? {};
+    // Packages may have subdirectories with a package.json that only sets `type`.
+    if (name) return { dirPath, name, version };
   }
   return undefined;
+}
+
+function readPackageJsonIfExists(dirPath: string): PackageJson | undefined {
+  const packageJsonPath = path.join(dirPath, 'package.json');
+  return fs.existsSync(packageJsonPath) ? JSON.parse(fs.readFileSync(packageJsonPath, 'utf8')) : undefined;
 }
 
 function removeSourceExtension(filePath: string): string {

@@ -529,7 +529,7 @@ function getOutputOptionsList(
   // esm package, the format that does not match the package type uses .cjs or .mjs instead of .js.
   if (moduleType === 'cjs' || moduleType === 'both' || (moduleType === 'either' && !isEsmPackage)) {
     outputOptionsList.push({
-      ...createPreservedModuleOptions(packageDirPath, isEsmPackage ? '.cjs' : '.js', argv.minify),
+      ...createPreservedModuleOptions(packageDirPath, outDirPath, isEsmPackage ? '.cjs' : '.js', argv.minify),
       dir: outDirPath,
       format: 'commonjs',
       minify: argv.minify,
@@ -539,7 +539,7 @@ function getOutputOptionsList(
   }
   if (moduleType === 'esm' || moduleType === 'both' || (moduleType === 'either' && isEsmPackage)) {
     outputOptionsList.push({
-      ...createPreservedModuleOptions(packageDirPath, isEsmPackage ? '.js' : '.mjs', argv.minify),
+      ...createPreservedModuleOptions(packageDirPath, outDirPath, isEsmPackage ? '.js' : '.mjs', argv.minify),
       dir: outDirPath,
       format: 'module',
       minify: argv.minify,

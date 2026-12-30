@@ -104,7 +104,7 @@ An `--input` value containing glob syntax (`*`, `?`, `[...]`, or `{a,b}`) is exp
 
 When `--input` is given explicitly, declaration files are generated only for the entry files and the files they (transitively) import, matching the bundled JavaScript. Without `--input`, declarations cover all files under `src/`. Ambient declaration files (`src/**/*.d.{ts,mts,cts}`) always participate in type checking, so files they import may also emit declarations.
 
-Packages that are not in `dependencies`, `peerDependencies`, or `optionalDependencies` are bundled into `_bundled/<name>@<version>/` in the output directory. Their type declarations are not bundled, so when the library's exported types refer to a package, list it in `dependencies` or `peerDependencies`; otherwise, those types are missing for the library's users.
+A package is bundled unless it is in `dependencies`, `peerDependencies`, or `optionalDependencies`, is given to `--external`, or is such a dependency of a sibling package that the library depends on. The files of bundled packages go to `_bundled/<name>@<version>/` in the output directory. Their type declarations are not bundled, so when the library's exported types refer to a package, list it in `dependencies` or `peerDependencies`; otherwise, those types are missing for the library's users.
 
 Declaration generation compiles with `rootDir: src`, so every file (transitively) imported by the entries must live under the package's `src/`; entries importing sibling-package sources fail with `TS6059`.
 
