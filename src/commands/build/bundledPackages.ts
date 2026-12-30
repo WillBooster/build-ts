@@ -85,13 +85,19 @@ function findLinkedPackage(packageDirPath: string, modulePath: string): BundledP
   // `src` may contain package.json files of its own, such as templates.
   if (modulePath.startsWith(`${packageDirPath}/src/`)) return undefined;
 
+  let unnamedPackage: BundledPackage | undefined;
   let dirPath = path.dirname(modulePath);
   for (; dirPath !== packageDirPath && dirPath !== path.dirname(dirPath); dirPath = path.dirname(dirPath)) {
-    const { name, version } = readPackageJsonIfExists(dirPath) ?? {};
+    const packageJson = readPackageJsonIfExists(dirPath);
+    if (!packageJson) continue;
+
+    const { name = path.basename(dirPath), version } = packageJson;
     // Packages may have subdirectories with a package.json that only sets `type`.
-    if (name) return { dirPath, name, version };
+    if (packageJson.name || version) return { dirPath, name, version };
+    unnamedPackage ??= { dirPath, name };
   }
-  return undefined;
+  // Paths inside the project do not depend on the machine.
+  return dirPath === packageDirPath ? undefined : unnamedPackage;
 }
 
 function readPackageJsonIfExists(dirPath: string): PackageJson | undefined {
@@ -104,8 +110,9 @@ function toPosixPath(filePath: string): string {
 }
 
 function toChunkName(filePath: string): string {
-  // The bundler would replace placeholders in file names such as `[name].js`.
-  return filePath.replace(/\.[cm]?[jt]sx?$/, '').replaceAll(/[[\]]/g, '_');
+  // The bundler replaces these characters only in names it computes itself. Left in, brackets would act as placeholders
+  // and `#` would end the path in an import.
+  return filePath.replace(/\.[cm]?[jt]sx?$/, '').replaceAll(/["#$%&*+,:;<=>?[\]^`{|}]/g, '_');
 }
 
 // The bundler starts each module with a comment that holds its path relative to the working directory.

@@ -582,6 +582,32 @@ export const versions: string[] = [getVersion(), getInnerVersion(), packageJson.
     }
   );
 
+  it('lib names a linked package without a name after its directory', async () => {
+    const fixtureDirPath = '.tmp/test-fixtures/lib-unnamed-link/lib';
+    const checkoutDirPath = '.tmp/test-fixtures/lib-unnamed-link/home/someone/tools';
+    await fs.promises.rm(path.dirname(fixtureDirPath), { recursive: true, force: true });
+    await writeFixtureFiles(fixtureDirPath, {
+      'package.json': JSON.stringify({ name: 'linking-lib', type: 'module' }),
+      'tsconfig.json': JSON.stringify({ compilerOptions: { module: 'nodenext', target: 'es2024' } }),
+      'src/index.ts': "export { value } from 'tools';\n",
+    });
+    await writeFixtureFiles(checkoutDirPath, {
+      'package.json': JSON.stringify({ private: true, version: '1.0.0', type: 'module', main: 'index.js' }),
+      'index.js': 'export const value = process.pid;\n',
+      'index.d.ts': 'export declare const value: number;\n',
+    });
+    await fs.promises.mkdir(`${fixtureDirPath}/node_modules`);
+    await fs.promises.symlink(path.resolve(checkoutDirPath), `${fixtureDirPath}/node_modules/tools`);
+
+    const buildRet = await runBuild(fixtureDirPath, createFixtureCommandEnv(), 'lib', ['--module-type', 'esm']);
+    expect(buildRet.status, buildRet.stderr).toBe(0);
+    const distFileNames = await fs.promises.readdir(`${fixtureDirPath}/dist`, { recursive: true });
+    expect(distFileNames.filter((fileName) => fileName.endsWith('.js')).toSorted()).toEqual([
+      '_bundled/tools@1.0.0/index.js',
+      'index.js',
+    ]);
+  });
+
   it('lib-react', async () => {
     const dirName = 'lib-react';
     await buildWithCommand(dirName, 'lib', '--module-type', 'both');
