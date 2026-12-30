@@ -337,6 +337,107 @@ process.stdout.write(mod.marker);
     expect(execRet.stdout.trim()).toBe('lazy-loaded');
   });
 
+  it.each([
+    ['app', 'entry', '--minify'],
+    ['app', 'shared', '--minify'],
+    ['app', 'shared', '--no-minify'],
+    ['functions', 'shared', '--minify'],
+  ])('%s ESM output runs CommonJS dependencies in %s chunks (%s)', async (subCommand, chunkKind, minifyOption) => {
+    const fixtureDirPath = `.tmp/test-fixtures/node-esm-cjs-require-${subCommand}-${chunkKind}${minifyOption}`;
+    await fs.promises.rm(fixtureDirPath, { recursive: true, force: true });
+    await writeFixtureFiles(fixtureDirPath, {
+      'package.json': JSON.stringify({
+        type: 'module',
+        dependencies: { 'external-dep': 'file:./packages/external-dep' },
+        devDependencies: {
+          'callable-dep': 'file:./packages/callable-dep',
+          'cjs-dep': 'file:./packages/cjs-dep',
+          'dual-dep': 'file:./packages/dual-dep',
+        },
+      }),
+      'packages/external-dep/package.json': JSON.stringify({ name: 'external-dep', version: '1.0.0' }),
+      'packages/external-dep/index.js': `exports.marker = 'external';\n`,
+      'packages/cjs-dep/package.json': JSON.stringify({ name: 'cjs-dep', version: '1.0.0' }),
+      'packages/cjs-dep/index.js': `const os = require('os');
+const path = require('node:path');
+const call = require('callable-dep');
+exports.describe = () => [typeof os.cpus, path.posix.join('a', 'b'), require('external-dep').marker, call()].join();
+`,
+      'packages/callable-dep/package.json': JSON.stringify({
+        name: 'callable-dep',
+        version: '1.0.0',
+        browser: 'browser.js',
+        main: 'main.js',
+        module: 'module.js',
+      }),
+      'packages/callable-dep/browser.js': `module.exports = () => 'called';\n`,
+      'packages/callable-dep/main.js': `module.exports = () => 'called';\n`,
+      'packages/callable-dep/module.js': `export default () => 'called';\n`,
+      'packages/dual-dep/package.json': JSON.stringify({
+        name: 'dual-dep',
+        version: '1.0.0',
+        main: 'main.js',
+        module: 'module.js',
+      }),
+      'packages/dual-dep/main.js': `Object.defineProperty(exports, '__esModule', { value: true });
+exports.default = () => 'main';
+`,
+      'packages/dual-dep/module.js': `export default () => 'module';\n`,
+      'src/index.ts': createCjsConsumerEntry('index'),
+      'src/other.ts': createCjsConsumerEntry('other'),
+    });
+
+    // Two entries importing the same dependency move it out of the entry chunks.
+    const entryNames = chunkKind === 'shared' ? ['index', 'other'] : ['index'];
+    await buildWithPackagePath(
+      fixtureDirPath,
+      subCommand,
+      minifyOption,
+      ...entryNames.flatMap((name) => ['--input', `${fixtureDirPath}/src/${name}.ts`])
+    );
+    const distFileNames = await fs.promises.readdir(`${fixtureDirPath}/dist`);
+    expect(distFileNames.filter((name) => name.endsWith('.js')).length).toBe(chunkKind === 'shared' ? 3 : 1);
+
+    const inlinedNodeEnv = minifyOption === '--minify' ? 'production' : 'development';
+    for (const name of entryNames) {
+      const code = await fs.promises.readFile(`${fixtureDirPath}/dist/${name}.js`, 'utf8');
+      expect(code.startsWith('#!/usr/bin/env node\n')).toBe(true);
+      const execRet = await spawnAsync('node', ['--enable-source-maps', `dist/${name}.js`], {
+        cwd: fixtureDirPath,
+        env: { ...process.env, NODE_ENV: 'runtime' },
+      });
+      expect(execRet.stdout, execRet.stderr).toBe(
+        `${name} function,a/b,external,called function module ${inlinedNodeEnv}`
+      );
+      expect(execRet.stderr).toContain(`src/${name}.ts:8:`);
+    }
+  });
+
+  it('lib ESM output does not import node:module for bundled CommonJS dependencies', async () => {
+    const fixtureDirPath = '.tmp/test-fixtures/lib-esm-cjs-require';
+    await fs.promises.rm(fixtureDirPath, { recursive: true, force: true });
+    await writeFixtureFiles(fixtureDirPath, {
+      'package.json': JSON.stringify({ type: 'module', devDependencies: { 'cjs-dep': 'file:./packages/cjs-dep' } }),
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: { allowJs: true, module: 'esnext', moduleResolution: 'bundler' },
+      }),
+      'packages/cjs-dep/package.json': JSON.stringify({ name: 'cjs-dep', version: '1.0.0' }),
+      'packages/cjs-dep/index.js': `exports.getOs = () => require('os');\n`,
+      'packages/cjs-dep/index.d.ts': `export declare function getOs(): unknown;\n`,
+      'src/index.ts': `export { getOs } from 'cjs-dep';\n`,
+    });
+
+    await buildWithPackagePath(fixtureDirPath, 'lib', '--module-type', 'esm');
+    const distFileNames = await fs.promises.readdir(`${fixtureDirPath}/dist`, { recursive: true });
+    const codes = await Promise.all(
+      distFileNames
+        .filter((name) => name.endsWith('.js'))
+        .map((name) => fs.promises.readFile(`${fixtureDirPath}/dist/${name}`, 'utf8'))
+    );
+    expect(codes.join('\n')).toContain('getOs');
+    expect(codes.join('\n')).not.toContain('node:module');
+  });
+
   it('app-node preserves explicit js imports when ts sibling exists', async () => {
     const fixtureDirPath = '.tmp/test-fixtures/app-node-explicit-js-import';
     await fs.promises.rm(fixtureDirPath, { recursive: true, force: true });
@@ -723,6 +824,25 @@ async function buildAndRunApp(dirName: string, subCommand: string, ...options: s
 
 async function buildWithCommand(dirName: string, subCommand: string, ...options: string[]): Promise<void> {
   await buildWithPackagePath(`test/fixtures/${dirName}`, subCommand, ...options);
+}
+
+function createCjsConsumerEntry(name: string): string {
+  return `#!/usr/bin/env node
+import { createRequire } from 'node:module';
+import { describe } from 'cjs-dep';
+import getEntryPoint from 'dual-dep';
+
+const require = createRequire(import.meta.url);
+process.stdout.write(['${name}', describe(), typeof require('fs').readFileSync, getEntryPoint(), process.env.NODE_ENV].join(' '));
+throw new Error('traced');
+`;
+}
+
+async function writeFixtureFiles(fixtureDirPath: string, files: Record<string, string>): Promise<void> {
+  for (const [filePath, content] of Object.entries(files)) {
+    await fs.promises.mkdir(path.dirname(`${fixtureDirPath}/${filePath}`), { recursive: true });
+    await fs.promises.writeFile(`${fixtureDirPath}/${filePath}`, content);
+  }
 }
 
 async function writeAutoInlineFixture(fixtureDirPath: string): Promise<void> {

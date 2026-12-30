@@ -143,7 +143,7 @@ export async function build(argv: ArgumentsType<AnyBuilderType>, targetCategory:
     checks: { preferBuiltinFeature: false },
     external: createExternalMatcher(argv, targetDetail, packageJson, namespace, packageDirPath),
     input: targetDetail === 'functions' ? createFunctionsInputEntries(inputs) : inputs,
-    plugins: setupPlugins(),
+    plugins: setupPlugins(targetCategory !== 'lib' && isEsmOutput(isEsmPackage, argv.moduleType)),
     resolve: bundlerResolveOptions,
     transform: getTransformOptions(argv, packageDirPath),
     watch: argv.watch ? { clearScreen: false } : undefined,
