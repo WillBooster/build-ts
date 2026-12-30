@@ -20,8 +20,8 @@ import { createExternalMatcher } from './externals.js';
 import { setupPlugins } from './plugin.js';
 import { generateDeclarationFiles } from './typeScript.js';
 
-// Only the options the bundler is actually given: its remaining defaults are platform-dependent, so
-// pinning them here would change which source gets bundled.
+// Options shared by every target: the bundler's remaining defaults are platform-dependent, so pinning
+// them here would change which source gets bundled.
 const bundlerResolveOptions = {
   extensionAlias: {
     '.cjs': ['.cjs', '.cts'],
@@ -140,12 +140,11 @@ export async function build(argv: ArgumentsType<AnyBuilderType>, targetCategory:
   }
 
   const options: RolldownOptions = {
+    ...getPlatformOptions(argv, targetCategory, isEsmPackage, packageDirPath),
     checks: { preferBuiltinFeature: false },
     external: createExternalMatcher(argv, targetDetail, packageJson, namespace, packageDirPath),
     input: targetDetail === 'functions' ? createFunctionsInputEntries(inputs) : inputs,
     plugins: setupPlugins(),
-    resolve: bundlerResolveOptions,
-    transform: getTransformOptions(argv, packageDirPath),
     watch: argv.watch ? { clearScreen: false } : undefined,
   };
 
@@ -204,11 +203,28 @@ async function writeBundles(options: RolldownOptions, outputs: OutputOptions[]):
   }
 }
 
-function getTransformOptions(argv: ArgumentsType<AnyBuilderType>, packageDirPath: string): RolldownOptions['transform'] {
+function getPlatformOptions(
+  argv: ArgumentsType<AnyBuilderType>,
+  targetCategory: TargetCategory,
+  isEsmPackage: boolean,
+  packageDirPath: string
+): Pick<RolldownOptions, 'platform' | 'resolve' | 'transform'> {
+  const define = createEnvironmentVariablesDefinition(argv, packageDirPath);
+  const transform = { define, jsx: 'react-jsx', target: 'es2022' } as const;
+  // A library may run in browsers or React Native, where the `node:module` import that the Node platform emits fails.
+  if (targetCategory === 'lib' || !isEsmOutput(isEsmPackage, argv.moduleType)) {
+    return { resolve: bundlerResolveOptions, transform };
+  }
+
   return {
-    define: createEnvironmentVariablesDefinition(argv, packageDirPath),
-    jsx: 'react-jsx',
-    target: 'es2022',
+    platform: 'node',
+    // The Node platform prefers `main`, whose CommonJS default exports have a different shape in ESM importers.
+    resolve: { ...bundlerResolveOptions, mainFields: ['module', 'main'] },
+    transform: {
+      ...transform,
+      // The Node platform does not inline NODE_ENV, so an app deployed without it would run in development mode.
+      define: { 'process.env.NODE_ENV': JSON.stringify(argv.minify ? 'production' : 'development'), ...define },
+    },
   };
 }
 
