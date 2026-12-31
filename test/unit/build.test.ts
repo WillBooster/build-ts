@@ -350,9 +350,11 @@ process.stdout.write(mod.marker);
         type: 'module',
         dependencies: { 'external-dep': 'file:./packages/external-dep' },
         devDependencies: {
+          'browser-condition-dep': 'file:./packages/browser-condition-dep',
           'callable-dep': 'file:./packages/callable-dep',
           'cjs-dep': 'file:./packages/cjs-dep',
-          'dual-dep': 'file:./packages/dual-dep',
+          'conditional-dep': 'file:./packages/conditional-dep',
+          'jsonc-parser': '3.3.1',
         },
       }),
       'packages/external-dep/package.json': JSON.stringify({ name: 'external-dep', version: '1.0.0' }),
@@ -361,7 +363,10 @@ process.stdout.write(mod.marker);
       'packages/cjs-dep/index.js': `const os = require('os');
 const path = require('node:path');
 const call = require('callable-dep');
-exports.describe = () => [typeof os.cpus, path.posix.join('a', 'b'), require('external-dep').marker, call()].join();
+const { condition } = require('browser-condition-dep');
+const { target } = require('conditional-dep');
+exports.describe = () =>
+  [typeof os.cpus, path.posix.join('a', 'b'), require('external-dep').marker, call(), target, condition].join();
 `,
       'packages/callable-dep/package.json': JSON.stringify({
         name: 'callable-dep',
@@ -370,19 +375,23 @@ exports.describe = () => [typeof os.cpus, path.posix.join('a', 'b'), require('ex
         main: 'main.js',
         module: 'module.js',
       }),
-      'packages/callable-dep/browser.js': `module.exports = () => 'called';\n`,
+      'packages/callable-dep/browser.js': `module.exports = () => 'browser';\n`,
       'packages/callable-dep/main.js': `module.exports = () => 'called';\n`,
-      'packages/callable-dep/module.js': `export default () => 'called';\n`,
-      'packages/dual-dep/package.json': JSON.stringify({
-        name: 'dual-dep',
+      'packages/callable-dep/module.js': `export default () => 'module';\n`,
+      'packages/conditional-dep/package.json': JSON.stringify({
+        name: 'conditional-dep',
         version: '1.0.0',
-        main: 'main.js',
-        module: 'module.js',
+        exports: { node: './node.js', default: './browser.js' },
       }),
-      'packages/dual-dep/main.js': `Object.defineProperty(exports, '__esModule', { value: true });
-exports.default = () => 'main';
-`,
-      'packages/dual-dep/module.js': `export default () => 'module';\n`,
+      'packages/conditional-dep/browser.js': `exports.target = 'browser';\n`,
+      'packages/conditional-dep/node.js': `exports.target = 'node';\n`,
+      'packages/browser-condition-dep/package.json': JSON.stringify({
+        name: 'browser-condition-dep',
+        version: '1.0.0',
+        exports: { browser: './browser.js', default: './default.js' },
+      }),
+      'packages/browser-condition-dep/browser.js': `exports.condition = 'browser';\n`,
+      'packages/browser-condition-dep/default.js': `exports.condition = 'default';\n`,
       'src/index.ts': createCjsConsumerEntry('index'),
       'src/other.ts': createCjsConsumerEntry('other'),
     });
@@ -407,9 +416,9 @@ exports.default = () => 'main';
         env: { ...process.env, NODE_ENV: 'runtime' },
       });
       expect(execRet.stdout, execRet.stderr).toBe(
-        `${name} function,a/b,external,called function module ${inlinedNodeEnv}`
+        `${name} function,a/b,external,called,node,default called 1 function ${inlinedNodeEnv}`
       );
-      expect(execRet.stderr).toContain(`src/${name}.ts:8:`);
+      expect(execRet.stderr).toContain(`src/${name}.ts:9:`);
     }
   });
 
@@ -929,11 +938,12 @@ async function buildWithCommand(dirName: string, subCommand: string, ...options:
 function createCjsConsumerEntry(name: string): string {
   return `#!/usr/bin/env node
 import { createRequire } from 'node:module';
+import call from 'callable-dep';
 import { describe } from 'cjs-dep';
-import getEntryPoint from 'dual-dep';
+import { parse } from 'jsonc-parser';
 
 const require = createRequire(import.meta.url);
-process.stdout.write(['${name}', describe(), typeof require('fs').readFileSync, getEntryPoint(), process.env.NODE_ENV].join(' '));
+process.stdout.write(['${name}', describe(), call(), parse('[1] // comment')[0], typeof require('fs').readFileSync, process.env.NODE_ENV].join(' '));
 throw new Error('traced');
 `;
 }

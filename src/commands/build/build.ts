@@ -145,7 +145,7 @@ export async function build(argv: BuildArgs, targetCategory: TargetCategory): Pr
     input: targetDetail === 'functions' ? createFunctionsInputEntries(inputs) : inputs,
     plugins: setupPlugins(targetCategory !== 'lib' && isEsmOutput(isEsmPackage, argv.moduleType)),
     resolve: bundlerResolveOptions,
-    transform: getTransformOptions(argv, packageDirPath),
+    ...getPlatformOptions(argv, packageDirPath, targetCategory !== 'lib' && isEsmOutput(isEsmPackage, argv.moduleType)),
     watch: argv.watch ? { clearScreen: false } : undefined,
   };
 
@@ -204,11 +204,23 @@ async function writeBundles(options: RolldownOptions, outputs: OutputOptions[]):
   }
 }
 
-function getTransformOptions(argv: BuildArgs, packageDirPath: string): RolldownOptions['transform'] {
+function getPlatformOptions(
+  argv: BuildArgs,
+  packageDirPath: string,
+  isNodeEsmOutput: boolean
+): Pick<RolldownOptions, 'platform' | 'transform'> {
   return {
-    define: createEnvironmentVariablesDefinition(argv, packageDirPath),
-    jsx: 'react-jsx',
-    target: 'es2022',
+    // For CommonJS output, `node` is the default.
+    platform: isNodeEsmOutput ? 'node' : undefined,
+    transform: {
+      define: {
+        // The platform `node` does not inline it.
+        ...(isNodeEsmOutput && { 'process.env.NODE_ENV': JSON.stringify(argv.minify ? 'production' : 'development') }),
+        ...createEnvironmentVariablesDefinition(argv, packageDirPath),
+      },
+      jsx: 'react-jsx',
+      target: 'es2022',
+    },
   };
 }
 

@@ -2,9 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { InputOptions } from '@babel/core';
-import { RUNTIME_MODULE_ID } from 'rolldown';
 import type { Plugin, SourceMapInput } from 'rolldown';
-import { exactRegex } from 'rolldown/filter';
 
 import { getBuildTsRootPath } from '../../utils.js';
 
@@ -19,7 +17,7 @@ export function setupPlugins(isNodeEsmOutput: boolean): Plugin[] {
     plugins.push(removeConsolePlugin(excludedConsoleMethods));
   }
   plugins.push(babelDecoratorsPlugin(), textPlugin());
-  if (isNodeEsmOutput) plugins.push(nodeRequirePlugin());
+  if (isNodeEsmOutput) plugins.push(umdRequirePlugin());
   return plugins;
 }
 
@@ -72,19 +70,15 @@ function textPlugin(): Plugin {
   };
 }
 
-// `platform: 'node'` also provides `require`, but it changes module resolution: preferring `main` breaks default imports of
-// transpiled CommonJS. Restoring the browser-first `mainFields` does not undo it, because the `node` export condition stays
-// and Node builds then import browser builds (e.g. axios loads the browser build of form-data and crashes).
-function nodeRequirePlugin(): Plugin {
+// TypeScript's UMD wrapper has a parameter `require`, which hides the calls in it from the bundler: they would fail at startup.
+// The new name has the same length, so that source maps stay valid.
+function umdRequirePlugin(): Plugin {
+  const wrapper = /^(\}\)\(function \()require(?=, exports)/m;
   return {
-    name: 'node-require',
+    name: 'umd-require',
     transform: {
-      filter: { id: exactRegex(RUNTIME_MODULE_ID) },
-      handler(code) {
-        return `import { createRequire } from 'node:module';
-const require = /* @__PURE__ */ createRequire(import.meta.url);
-${code}`;
-      },
+      filter: { code: wrapper },
+      handler: (code) => ({ code: code.replace(wrapper, '$1_equire'), map: null }),
     },
   };
 }
