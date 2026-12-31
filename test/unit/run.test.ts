@@ -34,13 +34,22 @@ describe('run env.ts', { timeout: 60_000 }, () => {
       'bun run start-prod --cascade-node-env run test/fixtures/env.ts',
       ['run', 'start-prod', '--cascade-node-env', 'run', 'test/fixtures/env.ts'],
     ],
-    // Options with a non-empty argument must be after positional arguments.
-    // ['bun run start-prod run --cascade-env "" test/fixtures/env.ts', '1'],
-    // ['bun run start-prod --cascade-env "" run test/fixtures/env.ts', '1'],
   ])('%s', async (_command, args) => {
     const execRet = await spawnAsync('bun', args, { env: getTestEnvironment() });
     expect(execRet.stdout.trim().split('\n').at(-1)?.trim()).toBe('1');
     expect(execRet.status).toBe(0);
+  });
+});
+
+describe('run args.ts', { timeout: 60_000 }, () => {
+  it('passes everything after -- to the script as given', async () => {
+    const scriptArgs = ['a', '1.0', '007', '--silent', '--help', '--unknown=x', '', '--', 'b c'];
+    const execRet = await spawnAsync(
+      'bun',
+      ['run', 'start-prod', 'run', 'test/fixtures/args.ts', '--silent', '--', ...scriptArgs],
+      { env: getTestEnvironment() }
+    );
+    expect(JSON.parse(execRet.stdout.trim().split('\n').at(-1) ?? '')).toEqual(scriptArgs);
   });
 });
 
@@ -84,7 +93,7 @@ describe('run ignores .env files', { timeout: 60_000 }, () => {
       ['run', 'start-prod', 'run', `${fixtureDirPath}/print.ts`, '--env', `${fixtureDirPath}/.env`],
       { env: getTestEnvironment() }
     );
-    expect(`${execRet.stdout}${execRet.stderr}`).to.includes('Unknown argument: env');
+    expect(`${execRet.stdout}${execRet.stderr}`).to.includes("unknown option '--env'");
     expect(execRet.status).not.toBe(0);
   });
 });

@@ -1,8 +1,8 @@
+import type { Args } from '@willbooster/args';
 import { readAndApplyEnvironmentVariables } from '@willbooster/shared-lib-node';
 
-import type { builder } from './commands/build/builder.js';
-import type { sharedOptionsBuilder } from './sharedOptionsBuilder.js';
-import type { ArgumentsType } from './types.js';
+import type { BuildArgs } from './commands/build/options.js';
+import type { sharedOptions } from './sharedOptions.js';
 
 let envVars: Record<string, string | undefined> | undefined;
 
@@ -10,7 +10,7 @@ let envVars: Record<string, string | undefined> | undefined;
  * This function loads environment variables from the configured sources.
  * */
 export function loadEnvironmentVariablesWithCache(
-  argv: ArgumentsType<typeof sharedOptionsBuilder>,
+  argv: Args<typeof sharedOptions>,
   cwd: string
 ): Record<string, string | undefined> {
   if (!envVars) {
@@ -25,13 +25,10 @@ export function loadEnvironmentVariablesWithCache(
 /**
  * This function creates a definition of environment variables that will be injected into the build.
  * */
-export function createEnvironmentVariablesDefinition(
-  argv: ArgumentsType<typeof builder>,
-  cwd: string
-): Record<string, string> {
+export function createEnvironmentVariablesDefinition(argv: BuildArgs, cwd: string): Record<string, string> {
   const envVarsDef: Record<string, string> = {};
   const envVarNames = new Set([
-    ...(argv.inline ?? []).flatMap((e) => e.toString().split(',')),
+    ...(argv.inline ?? []).flatMap((e) => e.split(',')),
     ...(argv.autoInline ? Object.keys(loadEnvironmentVariablesWithCache(argv, cwd)) : []),
   ]);
   for (const name of envVarNames) {

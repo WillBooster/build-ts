@@ -4,14 +4,14 @@ import path from 'node:path';
 
 import type { PackageJson } from 'type-fest';
 
-import type { ArgumentsType, TargetDetail } from '../../types.js';
+import type { TargetDetail } from '../../types.js';
 
-import type { builder } from './builder.js';
+import type { BuildArgs } from './options.js';
 
 const nodeBuiltinModules = new Set(builtinModules);
 
 export function createExternalMatcher(
-  argv: ArgumentsType<typeof builder>,
+  argv: BuildArgs,
   targetDetail: TargetDetail,
   packageJson: PackageJson,
   namespace: string | undefined,
@@ -33,7 +33,7 @@ function matchesModuleOrSubpath(id: string, names: Set<string>): boolean {
 }
 
 function collectExternalDependencies(
-  argv: ArgumentsType<typeof builder>,
+  argv: BuildArgs,
   targetDetail: TargetDetail,
   packageJson: PackageJson,
   packageDirPath: string,
@@ -75,7 +75,7 @@ function collectExternalDependencies(
   const bundledPrefix = bundlesOwnNamespace && namespace ? `@${namespace}/` : undefined;
   return [
     ...(bundledPrefix ? externalDeps.filter((name) => !name.startsWith(bundledPrefix)) : externalDeps),
-    ...(argv.external ?? []).map((item) => item.toString()),
+    ...(argv.external ?? []),
   ];
 }
 

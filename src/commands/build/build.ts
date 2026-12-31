@@ -2,22 +2,22 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { styleText } from 'node:util';
 
+import { defineCommand } from '@willbooster/args';
 import { rolldown, watch } from 'rolldown';
 import type { OutputOptions, RolldownOptions } from 'rolldown';
 import { onExit } from 'signal-exit';
 import type { PackageJson } from 'type-fest';
-import type { CommandModule } from 'yargs';
 
 import { createEnvironmentVariablesDefinition, loadEnvironmentVariablesWithCache } from '../../env.js';
-import type { ArgumentsType, TargetCategory, TargetDetail } from '../../types.js';
+import type { TargetCategory, TargetDetail } from '../../types.js';
 import { allTargetCategories } from '../../types.js';
 import { formatDateTime, formatDuration, getNamespace, readPackageJson } from '../../utils.js';
 
-import type { AnyBuilderType, builder } from './builder.js';
-import { appBuilder, functionsBuilder, libBuilder } from './builder.js';
 import { handleError } from './bundlerLogger.js';
 import { createPreservedModuleOptions } from './bundledPackages.js';
 import { createExternalMatcher } from './externals.js';
+import type { BuildArgs } from './options.js';
+import { appOptions, buildPositionals, functionsOptions, libOptions } from './options.js';
 import { setupPlugins } from './plugin.js';
 import { generateDeclarationFiles } from './typeScript.js';
 
@@ -36,22 +36,22 @@ const bundlerResolveOptions = {
 // imports of transpiled CommonJS, and stop inlining `NODE_ENV`.
 const nodeResolveOptions = { aliasFields: [], conditionNames: ['node'], mainFields: ['module', 'main'] };
 
-export const app: CommandModule<unknown, ArgumentsType<typeof appBuilder>> = {
-  command: 'app [package]',
-  describe: 'Build an app',
-  builder: appBuilder,
-  async handler(argv) {
-    return build(argv, 'app');
-  },
-};
+export const app = defineCommand({
+  name: 'app',
+  description: 'Build an app',
+  options: appOptions,
+  positionals: buildPositionals,
+  run: (argv) => build(argv, 'app'),
+});
 
-export const functions: CommandModule<unknown, ArgumentsType<typeof functionsBuilder>> = {
-  command: 'functions [package]',
-  describe: 'Build a GCP/Firebase functions app',
-  builder: functionsBuilder,
-  async handler(argv) {
+export const functions = defineCommand({
+  name: 'functions',
+  description: 'Build a GCP/Firebase functions app',
+  options: functionsOptions,
+  positionals: buildPositionals,
+  async run(argv) {
     if (argv.onlyPackageJson) {
-      const packageDirPath = path.resolve(argv.package?.toString() ?? '.');
+      const packageDirPath = path.resolve(argv.package ?? '.');
       const [packageJson] = await readPackageJson(packageDirPath);
       await generatePackageJsonForFunctions(
         resolveOutDirPath(argv, process.cwd(), packageDirPath, undefined, 'functions'),
@@ -62,26 +62,25 @@ export const functions: CommandModule<unknown, ArgumentsType<typeof functionsBui
       return build(argv, 'functions');
     }
   },
-};
+});
 
-export const lib: CommandModule<unknown, ArgumentsType<typeof libBuilder>> = {
-  command: 'lib [package]',
-  describe: 'Build a Node.js / React library',
-  builder: libBuilder,
-  async handler(argv) {
-    return build(argv, 'lib');
-  },
-};
+export const lib = defineCommand({
+  name: 'lib',
+  description: 'Build a Node.js / React library',
+  options: libOptions,
+  positionals: buildPositionals,
+  run: (argv) => build(argv, 'lib'),
+});
 
 // code-gauge-allow functionCognitiveComplexity -- Keep the mutually exclusive declaration, watch and one-shot paths together.
 // code-gauge-allow functionNcss -- Splitting setup would pass the same project paths and output options through another layer.
-export async function build(argv: ArgumentsType<AnyBuilderType>, targetCategory: TargetCategory): Promise<void> {
+export async function build(argv: BuildArgs, targetCategory: TargetCategory): Promise<void> {
   process.env.NODE_ENV ||= 'production';
 
   const verbose = !argv.silent && argv.verbose;
   const cwd = process.cwd();
 
-  const packageDirPath = path.resolve(argv.package?.toString() ?? '.');
+  const packageDirPath = path.resolve(argv.package ?? '.');
   const [packageJson, packageJsonPath] = await readPackageJson(packageDirPath);
 
   loadEnvironmentVariablesWithCache(argv, packageDirPath);
@@ -208,7 +207,7 @@ async function writeBundles(options: RolldownOptions, outputs: OutputOptions[]):
   }
 }
 
-function getTransformOptions(argv: ArgumentsType<AnyBuilderType>, packageDirPath: string): RolldownOptions['transform'] {
+function getTransformOptions(argv: BuildArgs, packageDirPath: string): RolldownOptions['transform'] {
   return {
     define: createEnvironmentVariablesDefinition(argv, packageDirPath),
     jsx: 'react-jsx',
@@ -217,7 +216,7 @@ function getTransformOptions(argv: ArgumentsType<AnyBuilderType>, packageDirPath
 }
 
 function watchRolldown(
-  argv: ArgumentsType<AnyBuilderType>,
+  argv: BuildArgs,
   targetDetail: string,
   packageDirPath: string,
   outDirPath: string,
@@ -299,13 +298,13 @@ function watchRolldown(
 }
 
 function resolveOutDirPath(
-  argv: ArgumentsType<AnyBuilderType>,
+  argv: BuildArgs,
   cwd: string,
   packageDirPath: string,
   inputs?: string[],
   targetCategory?: TargetCategory
 ): string {
-  const outDirOption = argv.outDir?.toString();
+  const outDirOption = argv.outDir;
   if (outDirOption === '') {
     console.error('--out-dir must not be empty.');
     process.exit(1);
@@ -399,10 +398,9 @@ function getInputFiles(input: RolldownOptions['input']): string[] {
   return Array.isArray(input) ? input : Object.values(input);
 }
 
-function verifyInput(argv: ArgumentsType<typeof builder>, cwd: string, packageDirPath: string): string[] {
+function verifyInput(argv: BuildArgs, cwd: string, packageDirPath: string): string[] {
   if (argv.input && argv.input.length > 0) {
-    const inputs = argv.input.flatMap((p) => {
-      const raw = p.toString();
+    const inputs = argv.input.flatMap((raw) => {
       if (!isGlobPattern(raw)) return [path.resolve(cwd, raw)];
 
       // `fs.globSync` requires "/" as the separator even on Windows (a no-op on POSIX).
@@ -499,7 +497,7 @@ async function generatePackageJsonForFunctions(
 }
 
 function getOutputOptionsList(
-  argv: ArgumentsType<AnyBuilderType>,
+  argv: BuildArgs,
   targetDetail: TargetDetail,
   outDirPath: string,
   isEsmPackage: boolean,
