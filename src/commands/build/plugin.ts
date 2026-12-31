@@ -71,8 +71,9 @@ function textPlugin(): Plugin {
   };
 }
 
-// A CommonJS dependency cannot call the namespace of a `module` file. This leaves out packages without a browser build:
-// loading `main` for `require` alone would give one that is imported and required two separate states.
+// A CommonJS dependency cannot call the namespace of a `module` file, so a package that names a browser build loads
+// `main`, for imports too: two copies of node-fetch 2 do not accept each other's `Request`. Other packages keep `module`,
+// because the default import of a transpiled CommonJS `main` is its whole exports object.
 function nodeMainPlugin(): Plugin {
   return {
     name: 'node-main',
@@ -80,8 +81,6 @@ function nodeMainPlugin(): Plugin {
       // The root of a package, which may be installed under an alias.
       filter: { id: /^(?:@[^/]+\/)?[^/@#.\0][^/]*$/ },
       async handler(source, importer, { kind }) {
-        if (kind !== 'require-call') return undefined;
-
         const resolved = await this.resolve(source, importer, { kind, skipSelf: true });
         if (!resolved?.packageJsonPath || resolved.external) return resolved;
         const manifest = await readFile(resolved.packageJsonPath, 'utf8');

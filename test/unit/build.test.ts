@@ -395,11 +395,9 @@ exports.describe = () =>
       'packages/dual-dep/package.json': JSON.stringify({
         name: 'dual-dep',
         version: '1.0.0',
-        browser: 'browser.js',
         main: 'main.js',
         module: 'module.js',
       }),
-      'packages/dual-dep/browser.js': `export default () => 'browser';\n`,
       'packages/dual-dep/main.js': `Object.defineProperty(exports, '__esModule', { value: true });
 exports.default = () => 'main';
 `,
@@ -428,9 +426,9 @@ exports.default = () => 'main';
         env: { ...process.env, NODE_ENV: 'runtime' },
       });
       expect(execRet.stdout, execRet.stderr).toBe(
-        `${name} function,a/b,external,called,node,default function module ${inlinedNodeEnv}`
+        `${name} function,a/b,external,called,node,default called function module ${inlinedNodeEnv}`
       );
-      expect(execRet.stderr).toContain(`src/${name}.ts:8:`);
+      expect(execRet.stderr).toContain(`src/${name}.ts:9:`);
     }
   });
 
@@ -950,11 +948,12 @@ async function buildWithCommand(dirName: string, subCommand: string, ...options:
 function createCjsConsumerEntry(name: string): string {
   return `#!/usr/bin/env node
 import { createRequire } from 'node:module';
+import call from 'callable-dep';
 import { describe } from 'cjs-dep';
 import getEntryPoint from 'dual-dep';
 
 const require = createRequire(import.meta.url);
-process.stdout.write(['${name}', describe(), typeof require('fs').readFileSync, getEntryPoint(), process.env.NODE_ENV].join(' '));
+process.stdout.write(['${name}', describe(), call(), typeof require('fs').readFileSync, getEntryPoint(), process.env.NODE_ENV].join(' '));
 throw new Error('traced');
 `;
 }
