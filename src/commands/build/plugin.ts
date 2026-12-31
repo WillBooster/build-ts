@@ -87,8 +87,10 @@ function nodeMainPlugin(): Plugin {
         if (exports || !main || !module || typeof browser !== 'string') return resolved;
 
         const packageDirPath = path.dirname(resolved.packageJsonPath);
-        if (resolved.id !== path.resolve(packageDirPath, module)) return resolved;
-        return this.resolve(path.resolve(packageDirPath, main), importer, { kind, skipSelf: true });
+        const resolveEntry = (entry: string) =>
+          this.resolve(path.resolve(packageDirPath, entry), importer, { kind, skipSelf: true });
+        const moduleEntry = await resolveEntry(module);
+        return resolved.id === moduleEntry?.id ? resolveEntry(main) : resolved;
       },
     },
   };
