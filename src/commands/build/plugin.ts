@@ -78,15 +78,17 @@ function nodeMainPlugin(): Plugin {
   return {
     name: 'node-main',
     resolveId: {
-      // The root of a package, which may be installed under an alias.
-      filter: { id: /^(?:@[^/]+\/)?[^/@#.\0][^/]*$/ },
+      filter: { id: /^[^./\0]/ },
       async handler(source, importer, { kind }) {
         const resolved = await this.resolve(source, importer, { kind, skipSelf: true });
         if (!resolved?.packageJsonPath || resolved.external) return resolved;
         const manifest = await readFile(resolved.packageJsonPath, 'utf8');
-        const { browser, exports, main }: PackageJson = JSON.parse(manifest.replace(/^\uFEFF/, ''));
-        if (exports || !main || typeof browser !== 'string') return resolved;
-        return this.resolve(path.resolve(path.dirname(resolved.packageJsonPath), main), importer, { kind, skipSelf: true });
+        const { browser, exports, main, module }: PackageJson = JSON.parse(manifest.replace(/^\uFEFF/, ''));
+        if (exports || !main || !module || typeof browser !== 'string') return resolved;
+
+        const packageDirPath = path.dirname(resolved.packageJsonPath);
+        if (resolved.id !== path.resolve(packageDirPath, module)) return resolved;
+        return this.resolve(path.resolve(packageDirPath, main), importer, { kind, skipSelf: true });
       },
     },
   };
