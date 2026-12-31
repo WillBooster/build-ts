@@ -143,7 +143,8 @@ export async function build(argv: BuildArgs, targetCategory: TargetCategory): Pr
     checks: { preferBuiltinFeature: false },
     external: createExternalMatcher(argv, targetDetail, packageJson, namespace, packageDirPath),
     input: targetDetail === 'functions' ? createFunctionsInputEntries(inputs) : inputs,
-    plugins: setupPlugins(),
+    plugins: setupPlugins(targetCategory !== 'lib' && isEsmOutput(isEsmPackage, argv.moduleType)),
+    resolve: bundlerResolveOptions,
     ...getPlatformOptions(argv, packageDirPath, targetCategory !== 'lib' && isEsmOutput(isEsmPackage, argv.moduleType)),
     watch: argv.watch ? { clearScreen: false } : undefined,
   };
@@ -207,15 +208,10 @@ function getPlatformOptions(
   argv: BuildArgs,
   packageDirPath: string,
   isNodeEsmOutput: boolean
-): Pick<RolldownOptions, 'platform' | 'resolve' | 'transform'> {
+): Pick<RolldownOptions, 'platform' | 'transform'> {
   return {
     // For CommonJS output, `node` is the default.
     platform: isNodeEsmOutput ? 'node' : undefined,
-    resolve: {
-      ...bundlerResolveOptions,
-      // Its `main` is UMD that hides relative `require` calls from the bundler, so the output would crash at startup.
-      alias: isNodeEsmOutput ? { 'jsonc-parser$': 'jsonc-parser/lib/esm/main.js' } : undefined,
-    },
     transform: {
       define: {
         // The platform `node` does not inline it.
