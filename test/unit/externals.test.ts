@@ -3,23 +3,16 @@ import path from 'node:path';
 import type { PackageJson } from 'type-fest';
 import { describe, expect, it } from 'vitest';
 
-import type { builder } from '../../src/commands/build/builder.js';
 import { createExternalMatcher } from '../../src/commands/build/externals.js';
-import type { ArgumentsType } from '../../src/types.js';
+import type { BuildArgs } from '../../src/commands/build/options.js';
 
 describe('createExternalMatcher', () => {
   const packageJson: PackageJson = {
     dependencies: { '@scope/pkg': '1.0.0', lodash: '^4.0.0' },
     peerDependencies: { react: '^19.0.0' },
   };
-  const createMatcher = (argv: Partial<ArgumentsType<typeof builder>>): ((id: string) => boolean) =>
-    createExternalMatcher(
-      argv as ArgumentsType<typeof builder>,
-      'lib',
-      packageJson,
-      undefined,
-      path.resolve('test/fixtures/lib')
-    );
+  const createMatcher = (argv: Partial<BuildArgs>): ((id: string) => boolean) =>
+    createExternalMatcher(argv as BuildArgs, 'lib', packageJson, undefined, path.resolve('test/fixtures/lib'));
 
   it('externalizes dependencies and their subpaths', () => {
     const matcher = createMatcher({ external: ['extra-pkg'] });
@@ -52,7 +45,7 @@ describe('createExternalMatcher', () => {
     };
     const createFor = (targetDetail: 'app-node' | 'lib', external?: string[]): ((id: string) => boolean) =>
       createExternalMatcher(
-        { external } as ArgumentsType<typeof builder>,
+        { external } as BuildArgs,
         targetDetail,
         scopedPackageJson,
         'scope',

@@ -3,14 +3,12 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
-import type { ArgumentsType } from '../../types.js';
-
-import type { AnyBuilderType } from './builder.js';
+import type { BuildArgs } from './options.js';
 
 const require = createRequire(import.meta.url);
 
 export async function generateDeclarationFiles(
-  argv: ArgumentsType<AnyBuilderType>,
+  argv: BuildArgs,
   coreProjectDirPath: string,
   outDirPath: string,
   inputs?: string[]
@@ -55,7 +53,7 @@ export async function generateDeclarationFiles(
 }
 
 async function runTsgo(
-  argv: ArgumentsType<AnyBuilderType>,
+  argv: BuildArgs,
   projectDirPath: string,
   configFile: string,
   outDir: string,
