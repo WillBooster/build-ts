@@ -354,7 +354,6 @@ process.stdout.write(mod.marker);
           'callable-dep': 'file:./packages/callable-dep',
           'cjs-dep': 'file:./packages/cjs-dep',
           'conditional-dep': 'file:./packages/conditional-dep',
-          'dual-dep': 'file:./packages/dual-dep',
         },
       }),
       'packages/external-dep/package.json': JSON.stringify({ name: 'external-dep', version: '1.0.0' }),
@@ -392,16 +391,6 @@ exports.describe = () =>
       }),
       'packages/browser-condition-dep/browser.js': `exports.condition = 'browser';\n`,
       'packages/browser-condition-dep/default.js': `exports.condition = 'default';\n`,
-      'packages/dual-dep/package.json': JSON.stringify({
-        name: 'dual-dep',
-        version: '1.0.0',
-        main: 'main.js',
-        module: 'module.js',
-      }),
-      'packages/dual-dep/main.js': `Object.defineProperty(exports, '__esModule', { value: true });
-exports.default = () => 'main';
-`,
-      'packages/dual-dep/module.js': `export default () => 'module';\n`,
       'src/index.ts': createCjsConsumerEntry('index'),
       'src/other.ts': createCjsConsumerEntry('other'),
     });
@@ -426,9 +415,9 @@ exports.default = () => 'main';
         env: { ...process.env, NODE_ENV: 'runtime' },
       });
       expect(execRet.stdout, execRet.stderr).toBe(
-        `${name} function,a/b,external,called,node,default called function module ${inlinedNodeEnv}`
+        `${name} function,a/b,external,called,node,default called function ${inlinedNodeEnv}`
       );
-      expect(execRet.stderr).toContain(`src/${name}.ts:9:`);
+      expect(execRet.stderr).toContain(`src/${name}.ts:8:`);
     }
   });
 
@@ -950,10 +939,9 @@ function createCjsConsumerEntry(name: string): string {
 import { createRequire } from 'node:module';
 import call from 'callable-dep';
 import { describe } from 'cjs-dep';
-import getEntryPoint from 'dual-dep';
 
 const require = createRequire(import.meta.url);
-process.stdout.write(['${name}', describe(), call(), typeof require('fs').readFileSync, getEntryPoint(), process.env.NODE_ENV].join(' '));
+process.stdout.write(['${name}', describe(), call(), typeof require('fs').readFileSync, process.env.NODE_ENV].join(' '));
 throw new Error('traced');
 `;
 }

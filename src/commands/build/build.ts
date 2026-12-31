@@ -143,7 +143,9 @@ export async function build(argv: BuildArgs, targetCategory: TargetCategory): Pr
     checks: { preferBuiltinFeature: false },
     external: createExternalMatcher(argv, targetDetail, packageJson, namespace, packageDirPath),
     input: targetDetail === 'functions' ? createFunctionsInputEntries(inputs) : inputs,
-    ...getModuleOptions(argv, packageDirPath, targetCategory !== 'lib' && isEsmOutput(isEsmPackage, argv.moduleType)),
+    plugins: setupPlugins(),
+    resolve: bundlerResolveOptions,
+    ...getPlatformOptions(argv, packageDirPath, targetCategory !== 'lib' && isEsmOutput(isEsmPackage, argv.moduleType)),
     watch: argv.watch ? { clearScreen: false } : undefined,
   };
 
@@ -202,19 +204,17 @@ async function writeBundles(options: RolldownOptions, outputs: OutputOptions[]):
   }
 }
 
-function getModuleOptions(
+function getPlatformOptions(
   argv: BuildArgs,
   packageDirPath: string,
   isNodeEsmOutput: boolean
-): Pick<RolldownOptions, 'platform' | 'plugins' | 'resolve' | 'transform'> {
+): Pick<RolldownOptions, 'platform' | 'transform'> {
   return {
     // For CommonJS output, `node` is the default.
     platform: isNodeEsmOutput ? 'node' : undefined,
-    plugins: setupPlugins(isNodeEsmOutput),
-    // The default of the platform `node` prefers `main`, which breaks default imports of transpiled CommonJS.
-    resolve: { ...bundlerResolveOptions, ...(isNodeEsmOutput && { mainFields: ['module', 'main'] }) },
     transform: {
       define: {
+        // The platform `node` does not inline it.
         ...(isNodeEsmOutput && { 'process.env.NODE_ENV': JSON.stringify(argv.minify ? 'production' : 'development') }),
         ...createEnvironmentVariablesDefinition(argv, packageDirPath),
       },
