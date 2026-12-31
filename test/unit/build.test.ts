@@ -354,6 +354,7 @@ process.stdout.write(mod.marker);
           'callable-dep': 'file:./packages/callable-dep',
           'cjs-dep': 'file:./packages/cjs-dep',
           'conditional-dep': 'file:./packages/conditional-dep',
+          'jsonc-parser': '3.3.1',
         },
       }),
       'packages/external-dep/package.json': JSON.stringify({ name: 'external-dep', version: '1.0.0' }),
@@ -415,9 +416,9 @@ exports.describe = () =>
         env: { ...process.env, NODE_ENV: 'runtime' },
       });
       expect(execRet.stdout, execRet.stderr).toBe(
-        `${name} function,a/b,external,called,node,default called function ${inlinedNodeEnv}`
+        `${name} function,a/b,external,called,node,default called 1 function ${inlinedNodeEnv}`
       );
-      expect(execRet.stderr).toContain(`src/${name}.ts:8:`);
+      expect(execRet.stderr).toContain(`src/${name}.ts:9:`);
     }
   });
 
@@ -939,9 +940,10 @@ function createCjsConsumerEntry(name: string): string {
 import { createRequire } from 'node:module';
 import call from 'callable-dep';
 import { describe } from 'cjs-dep';
+import { parse } from 'jsonc-parser';
 
 const require = createRequire(import.meta.url);
-process.stdout.write(['${name}', describe(), call(), typeof require('fs').readFileSync, process.env.NODE_ENV].join(' '));
+process.stdout.write(['${name}', describe(), call(), parse('[1] // comment')[0], typeof require('fs').readFileSync, process.env.NODE_ENV].join(' '));
 throw new Error('traced');
 `;
 }
