@@ -32,6 +32,9 @@ const bundlerResolveOptions = {
   },
   extensions: ['.cts', '.mts', '.ts', '.tsx', '.cjs', '.mjs', '.js', '.jsx', '.json'],
 };
+// The bundler's defaults select browser builds. `platform: 'node'` would also prefer `main`, which breaks default
+// imports of transpiled CommonJS, and stop inlining `NODE_ENV`.
+const nodeResolveOptions = { aliasFields: [], conditionNames: ['node'], mainFields: ['module', 'main'] };
 
 export const app: CommandModule<unknown, ArgumentsType<typeof appBuilder>> = {
   command: 'app [package]',
@@ -144,8 +147,8 @@ export async function build(argv: ArgumentsType<AnyBuilderType>, targetCategory:
     checks: { preferBuiltinFeature: false },
     external: createExternalMatcher(argv, targetDetail, packageJson, namespace, packageDirPath),
     input: targetDetail === 'functions' ? createFunctionsInputEntries(inputs) : inputs,
-    plugins: setupPlugins(targetCategory !== 'lib' && isEsmOutput(isEsmPackage, argv.moduleType)),
-    resolve: bundlerResolveOptions,
+    plugins: setupPlugins(targetCategory, isEsmOutput(isEsmPackage, argv.moduleType)),
+    resolve: { ...bundlerResolveOptions, ...(targetCategory !== 'lib' && nodeResolveOptions) },
     transform: getTransformOptions(argv, packageDirPath),
     watch: argv.watch ? { clearScreen: false } : undefined,
   };

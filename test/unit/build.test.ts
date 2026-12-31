@@ -352,6 +352,7 @@ process.stdout.write(mod.marker);
         devDependencies: {
           'callable-dep': 'file:./packages/callable-dep',
           'cjs-dep': 'file:./packages/cjs-dep',
+          'conditional-dep': 'file:./packages/conditional-dep',
           'dual-dep': 'file:./packages/dual-dep',
         },
       }),
@@ -361,7 +362,9 @@ process.stdout.write(mod.marker);
       'packages/cjs-dep/index.js': `const os = require('os');
 const path = require('node:path');
 const call = require('callable-dep');
-exports.describe = () => [typeof os.cpus, path.posix.join('a', 'b'), require('external-dep').marker, call()].join();
+const { target } = require('conditional-dep');
+exports.describe = () =>
+  [typeof os.cpus, path.posix.join('a', 'b'), require('external-dep').marker, call(), target].join();
 `,
       'packages/callable-dep/package.json': JSON.stringify({
         name: 'callable-dep',
@@ -370,9 +373,16 @@ exports.describe = () => [typeof os.cpus, path.posix.join('a', 'b'), require('ex
         main: 'main.js',
         module: 'module.js',
       }),
-      'packages/callable-dep/browser.js': `module.exports = () => 'called';\n`,
+      'packages/callable-dep/browser.js': `module.exports = () => 'browser';\n`,
       'packages/callable-dep/main.js': `module.exports = () => 'called';\n`,
-      'packages/callable-dep/module.js': `export default () => 'called';\n`,
+      'packages/callable-dep/module.js': `export default () => 'module';\n`,
+      'packages/conditional-dep/package.json': JSON.stringify({
+        name: 'conditional-dep',
+        version: '1.0.0',
+        exports: { node: './node.js', default: './browser.js' },
+      }),
+      'packages/conditional-dep/browser.js': `exports.target = 'browser';\n`,
+      'packages/conditional-dep/node.js': `exports.target = 'node';\n`,
       'packages/dual-dep/package.json': JSON.stringify({
         name: 'dual-dep',
         version: '1.0.0',
@@ -407,7 +417,7 @@ exports.default = () => 'main';
         env: { ...process.env, NODE_ENV: 'runtime' },
       });
       expect(execRet.stdout, execRet.stderr).toBe(
-        `${name} function,a/b,external,called function module ${inlinedNodeEnv}`
+        `${name} function,a/b,external,called,node function module ${inlinedNodeEnv}`
       );
       expect(execRet.stderr).toContain(`src/${name}.ts:8:`);
     }

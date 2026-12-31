@@ -5,21 +5,26 @@ import type { InputOptions } from '@babel/core';
 import { RUNTIME_MODULE_ID } from 'rolldown';
 import type { Plugin, SourceMapInput } from 'rolldown';
 import { exactRegex } from 'rolldown/filter';
+import type { PackageJson } from 'type-fest';
 
+import type { TargetCategory } from '../../types.js';
 import { getBuildTsRootPath } from '../../utils.js';
 
 import { containsDecorator } from './decoratorDetection.js';
 import { getConsoleRemovalExcludedMethods, removeConsolePlugin } from './removeConsolePlugin.js';
 import { isTransformTargetFile } from './transformUtils.js';
 
-export function setupPlugins(isNodeEsmOutput: boolean): Plugin[] {
+export function setupPlugins(targetCategory: TargetCategory, isEsmOutput: boolean): Plugin[] {
   const plugins: Plugin[] = [];
   const excludedConsoleMethods = getConsoleRemovalExcludedMethods();
   if (excludedConsoleMethods) {
     plugins.push(removeConsolePlugin(excludedConsoleMethods));
   }
   plugins.push(babelDecoratorsPlugin(), textPlugin());
-  if (isNodeEsmOutput) plugins.push(nodeRequirePlugin());
+  if (targetCategory !== 'lib') {
+    plugins.push(nodeMainPlugin());
+    if (isEsmOutput) plugins.push(nodeRequirePlugin());
+  }
   return plugins;
 }
 
@@ -72,9 +77,26 @@ function textPlugin(): Plugin {
   };
 }
 
-// `platform: 'node'` also provides `require`, but it changes module resolution: preferring `main` breaks default imports of
-// transpiled CommonJS. Restoring the browser-first `mainFields` does not undo it, because the `node` export condition stays
-// and Node builds then import browser builds (e.g. axios loads the browser build of form-data and crashes).
+// The bundler reads one order of entry fields for `import` and `require` alike. `module` comes first there because the
+// default import of a transpiled CommonJS `main` is its whole exports object, but a CommonJS dependency cannot call the
+// namespace of a `module` file. A package that names a browser build usually expects such calls, so it loads `main`.
+function nodeMainPlugin(): Plugin {
+  return {
+    name: 'node-main',
+    resolveId: {
+      filter: { id: /^[^./\0]/ },
+      async handler(source, importer, { kind }) {
+        const resolved = await this.resolve(source, importer, { kind, skipSelf: true });
+        if (!resolved?.packageJsonPath || resolved.external) return resolved;
+        const packageJson: PackageJson = JSON.parse(await readFile(resolved.packageJsonPath, 'utf8'));
+        const { browser, exports, main, name } = packageJson;
+        if (source !== name || exports || !main || typeof browser !== 'string') return resolved;
+        return this.resolve(path.resolve(path.dirname(resolved.packageJsonPath), main), importer, { kind, skipSelf: true });
+      },
+    },
+  };
+}
+
 function nodeRequirePlugin(): Plugin {
   return {
     name: 'node-require',
