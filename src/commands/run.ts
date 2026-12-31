@@ -1,27 +1,28 @@
 import * as child_process from 'node:child_process';
 
-import type { CommandModule, InferredOptionTypes } from 'yargs';
+import { defineCommand } from '@willbooster/args';
 
 import { loadEnvironmentVariablesWithCache } from '../env.js';
-import { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { sharedOptions } from '../sharedOptions.js';
 
-const builder = {
-  ...sharedOptionsBuilder,
-  watch: {
-    description: 'Whether watch mode is enabled or not',
-    type: 'boolean',
-    alias: 'w',
+export const run = defineCommand({
+  name: 'run',
+  description: 'Run script',
+  options: {
+    ...sharedOptions,
+    watch: {
+      description: 'Whether watch mode is enabled or not',
+      type: 'boolean',
+      alias: 'w',
+    },
   },
-} as const;
-
-export const run: CommandModule<unknown, InferredOptionTypes<typeof builder>> = {
-  command: 'run <file>',
-  describe: 'Run script',
-  builder,
-  handler(argv) {
+  positionals: {
+    file: { description: 'TypeScript file to run', type: 'string', required: true },
+  },
+  doubleDash: 'separate',
+  epilogue: 'Arguments after -- are passed to the script.',
+  run(argv, { rest }) {
     loadEnvironmentVariablesWithCache(argv, process.cwd());
-
-    const file = argv.file?.toString() ?? '';
 
     const isRunningOnBun = process.versions.bun;
     const runtime = isRunningOnBun ? 'bun' : 'node';
@@ -29,9 +30,7 @@ export const run: CommandModule<unknown, InferredOptionTypes<typeof builder>> = 
     if (argv.watch) {
       args.push('--watch');
     }
-    args.push(file);
-    const [, ...additionalArguments] = argv._;
-    const runtimeArgs = [...args, ...additionalArguments.map((arg) => arg.toString())];
+    const runtimeArgs = [...args, argv.file, ...rest];
     if (argv.verbose) {
       console.info(`Running '${runtime} ${runtimeArgs.join(' ')}'`);
     }
@@ -41,4 +40,4 @@ export const run: CommandModule<unknown, InferredOptionTypes<typeof builder>> = 
     });
     process.exit(ret.status ?? 1);
   },
-};
+});
