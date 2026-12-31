@@ -350,6 +350,7 @@ process.stdout.write(mod.marker);
         type: 'module',
         dependencies: { 'external-dep': 'file:./packages/external-dep' },
         devDependencies: {
+          'browser-condition-dep': 'file:./packages/browser-condition-dep',
           'callable-dep': 'file:./packages/callable-dep',
           'cjs-dep': 'file:./packages/cjs-dep',
           'conditional-dep': 'file:./packages/conditional-dep',
@@ -362,9 +363,10 @@ process.stdout.write(mod.marker);
       'packages/cjs-dep/index.js': `const os = require('os');
 const path = require('node:path');
 const call = require('callable-dep');
+const { condition } = require('browser-condition-dep');
 const { target } = require('conditional-dep');
 exports.describe = () =>
-  [typeof os.cpus, path.posix.join('a', 'b'), require('external-dep').marker, call(), target].join();
+  [typeof os.cpus, path.posix.join('a', 'b'), require('external-dep').marker, call(), target, condition].join();
 `,
       'packages/callable-dep/package.json': JSON.stringify({
         name: 'callable-dep',
@@ -383,12 +385,21 @@ exports.describe = () =>
       }),
       'packages/conditional-dep/browser.js': `exports.target = 'browser';\n`,
       'packages/conditional-dep/node.js': `exports.target = 'node';\n`,
+      'packages/browser-condition-dep/package.json': JSON.stringify({
+        name: 'browser-condition-dep',
+        version: '1.0.0',
+        exports: { browser: './browser.js', default: './default.js' },
+      }),
+      'packages/browser-condition-dep/browser.js': `exports.condition = 'browser';\n`,
+      'packages/browser-condition-dep/default.js': `exports.condition = 'default';\n`,
       'packages/dual-dep/package.json': JSON.stringify({
         name: 'dual-dep',
         version: '1.0.0',
+        browser: 'browser.js',
         main: 'main.js',
         module: 'module.js',
       }),
+      'packages/dual-dep/browser.js': `export default () => 'browser';\n`,
       'packages/dual-dep/main.js': `Object.defineProperty(exports, '__esModule', { value: true });
 exports.default = () => 'main';
 `,
@@ -417,7 +428,7 @@ exports.default = () => 'main';
         env: { ...process.env, NODE_ENV: 'runtime' },
       });
       expect(execRet.stdout, execRet.stderr).toBe(
-        `${name} function,a/b,external,called,node function module ${inlinedNodeEnv}`
+        `${name} function,a/b,external,called,node,default function module ${inlinedNodeEnv}`
       );
       expect(execRet.stderr).toContain(`src/${name}.ts:8:`);
     }

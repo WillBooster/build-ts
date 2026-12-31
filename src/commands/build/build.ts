@@ -32,9 +32,6 @@ const bundlerResolveOptions = {
   },
   extensions: ['.cts', '.mts', '.ts', '.tsx', '.cjs', '.mjs', '.js', '.jsx', '.json'],
 };
-// The bundler's defaults select browser builds. `platform: 'node'` would also prefer `main`, which breaks default
-// imports of transpiled CommonJS, and stop inlining `NODE_ENV`.
-const nodeResolveOptions = { aliasFields: [], conditionNames: ['node'], mainFields: ['module', 'main'] };
 
 export const app = defineCommand({
   name: 'app',
@@ -146,9 +143,7 @@ export async function build(argv: BuildArgs, targetCategory: TargetCategory): Pr
     checks: { preferBuiltinFeature: false },
     external: createExternalMatcher(argv, targetDetail, packageJson, namespace, packageDirPath),
     input: targetDetail === 'functions' ? createFunctionsInputEntries(inputs) : inputs,
-    plugins: setupPlugins(targetCategory, isEsmOutput(isEsmPackage, argv.moduleType)),
-    resolve: { ...bundlerResolveOptions, ...(targetCategory !== 'lib' && nodeResolveOptions) },
-    transform: getTransformOptions(argv, packageDirPath),
+    ...getModuleOptions(argv, packageDirPath, targetCategory !== 'lib' && isEsmOutput(isEsmPackage, argv.moduleType)),
     watch: argv.watch ? { clearScreen: false } : undefined,
   };
 
@@ -207,11 +202,25 @@ async function writeBundles(options: RolldownOptions, outputs: OutputOptions[]):
   }
 }
 
-function getTransformOptions(argv: BuildArgs, packageDirPath: string): RolldownOptions['transform'] {
+function getModuleOptions(
+  argv: BuildArgs,
+  packageDirPath: string,
+  isNodeEsmOutput: boolean
+): Pick<RolldownOptions, 'platform' | 'plugins' | 'resolve' | 'transform'> {
   return {
-    define: createEnvironmentVariablesDefinition(argv, packageDirPath),
-    jsx: 'react-jsx',
-    target: 'es2022',
+    // For CommonJS output, `node` is the default.
+    platform: isNodeEsmOutput ? 'node' : undefined,
+    plugins: setupPlugins(isNodeEsmOutput),
+    // The default of the platform `node` prefers `main`, which breaks default imports of transpiled CommonJS.
+    resolve: { ...bundlerResolveOptions, ...(isNodeEsmOutput && { mainFields: ['module', 'main'] }) },
+    transform: {
+      define: {
+        ...(isNodeEsmOutput && { 'process.env.NODE_ENV': JSON.stringify(argv.minify ? 'production' : 'development') }),
+        ...createEnvironmentVariablesDefinition(argv, packageDirPath),
+      },
+      jsx: 'react-jsx',
+      target: 'es2022',
+    },
   };
 }
 
