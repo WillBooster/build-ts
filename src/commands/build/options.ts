@@ -13,6 +13,7 @@ const buildOptions = {
       'Paths or glob patterns (e.g. "src/**/*.ts") of source code files to be built. The first file is main. If no option is given, "src/index.{ts,tsx,cts,mts}" from package directory is targeted.',
     type: 'string',
     multiple: 'greedy',
+    parse: requireNonEmpty,
     alias: 'i',
   },
   minify: {
@@ -29,6 +30,7 @@ const buildOptions = {
     description: 'Additional external dependencies.',
     type: 'string',
     multiple: 'greedy',
+    parse: requireNonEmpty,
   },
   outDir: {
     description: 'Output directory. Defaults to "dist" in the package directory.',
@@ -39,6 +41,7 @@ const buildOptions = {
     description: 'Environment variables to be inlined.',
     type: 'string',
     multiple: 'greedy',
+    parse: requireNonEmpty,
   },
   autoInline: {
     description: 'Inline environment variables defined at env files.',
@@ -85,3 +88,8 @@ export const libOptions = {
 
 /** The arguments that every build command receives. */
 export type BuildArgs = Args<typeof appOptions, typeof buildPositionals>;
+
+function requireNonEmpty(value: string): string {
+  if (value === '') throw new Error('The value must not be empty.');
+  return value;
+}
