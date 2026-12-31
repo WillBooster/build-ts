@@ -8,7 +8,7 @@
         "@babel/core": "8.1.9",
         "@babel/plugin-proposal-decorators": "8.1.7",
         "@babel/preset-typescript": "8.1.8",
-        "@willbooster/shared-lib-node": "13.12.0",
+        "@willbooster/shared-lib-node": "14.0.0",
         "rolldown": "1.5.1",
         "signal-exit": "4.1.0",
         "tsx": "4.23.16",
@@ -345,10 +345,6 @@
 
     "@types/normalize-package-data": ["@types/normalize-package-data@2.4.4", "", {}, "sha512-37i+OaWTh9qeK4LSHPsyRC7NahnGotNuZvjLSgcPzblpHB3rrCJxAOgI5gCdKm7coonsaX1Of0ILiTcnZjbfxA=="],
 
-    "@types/yargs": ["@types/yargs@17.0.35", "", { "dependencies": { "@types/yargs-parser": "*" } }, "sha512-qUHkeCyQFxMXg79wQfTtfndEC+N9ZZg76HJftDJp+qH2tV7Gj4OJi7l+PiWwJ+pWtW8GwSmqsDj/oymhrTWXjg=="],
-
-    "@types/yargs-parser": ["@types/yargs-parser@21.0.3", "", {}, "sha512-I4q9QU9MQv4oEOz4tAHJtNz1cwuLxn2F3xcc2iV5WdqLPpUnj30aUuxt1mAxYTG+oe8CZMV/+6rU4S4gRDzqtQ=="],
-
     "@typescript/typescript-aix-ppc64": ["@typescript/typescript-aix-ppc64@7.1.2", "", { "os": "aix", "cpu": "ppc64" }, "sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg=="],
 
     "@typescript/typescript-android-arm64": ["@typescript/typescript-android-arm64@7.1.2", "", { "os": "android", "cpu": "arm64" }, "sha512-n2PyVOnlJtU4vqVxi2U3DknIcKjuGwGgXBiOjo3UOmF2isK3a14iZGTeNBjUZSGcmaU2t8OBuEXOtq3oPv5Iqw=="],
@@ -403,7 +399,7 @@
 
     "@willbooster/shared-lib": ["@willbooster/shared-lib@10.18.0", "", {}, "sha512-R3wgsiueBaFvWU/uj8JXCvq3nkRQPfsb7j2ShZlkgAHYodiOBQt13kXuj/kDiEI9YJTdn9b0UvchuV3JBootOw=="],
 
-    "@willbooster/shared-lib-node": ["@willbooster/shared-lib-node@13.12.0", "", { "dependencies": { "@types/yargs": "17.0.35", "fast-glob": "3.3.3" } }, "sha512-Vrq01yItZiZrXBzmcyqSdLyH+Zm7ZgsATVQz6U1kqrFLV5ame/qXuY3a0bKgK4RbFUw3JMan+OjfLGnUWPwC7g=="],
+    "@willbooster/shared-lib-node": ["@willbooster/shared-lib-node@14.0.0", "", { "dependencies": { "fast-glob": "3.3.3" } }, "sha512-/FUBEo4ihLBR58CG4de2q35GCfLGqAasuPohbMO+tAZEYh3yf6KAB1ICQnT9f22LHhc3Id6wZEC22SDiXsU9og=="],
 
     "@willbooster/toml": ["@willbooster/toml@1.1.2", "", {}, "sha512-qeC5xhyWqoXzL9D2maed2NMM9pFrLt5MGFqCWmZ1X6mh/eHZGcB0BCAX0C8B++NoB1uK0vCczfGnov2fOQmSiQ=="],
 
