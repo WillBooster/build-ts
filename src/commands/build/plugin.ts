@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import type { InputOptions } from '@babel/core';
@@ -10,6 +11,8 @@ import { getBuildTsRootPath } from '../../utils.js';
 import { containsDecorator } from './decoratorDetection.js';
 import { getConsoleRemovalExcludedMethods, removeConsolePlugin } from './removeConsolePlugin.js';
 import { isTransformTargetFile } from './transformUtils.js';
+
+const require = createRequire(import.meta.url);
 
 export function setupPlugins(isNodeEsmOutput: boolean): Plugin[] {
   const plugins: Plugin[] = [];
@@ -77,15 +80,15 @@ function nodeMainPlugin(): Plugin {
   return {
     name: 'node-main',
     resolveId: {
-      filter: { id: /^[^./\0]/ },
+      // The root of a package, which may be installed under an alias.
+      filter: { id: /^(?:@[^/]+\/)?[^/@#.\0][^/]*$/ },
       async handler(source, importer, { kind }) {
         if (kind !== 'require-call') return undefined;
 
         const resolved = await this.resolve(source, importer, { kind, skipSelf: true });
         if (!resolved?.packageJsonPath || resolved.external) return resolved;
-        const packageJson: PackageJson = JSON.parse(await readFile(resolved.packageJsonPath, 'utf8'));
-        const { browser, exports, main, name } = packageJson;
-        if (source !== name || exports || !main || typeof browser !== 'string') return resolved;
+        const { browser, exports, main } = require(resolved.packageJsonPath) as PackageJson;
+        if (exports || !main || typeof browser !== 'string') return resolved;
         return this.resolve(path.resolve(path.dirname(resolved.packageJsonPath), main), importer, { kind, skipSelf: true });
       },
     },
