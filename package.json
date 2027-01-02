@@ -39,7 +39,7 @@
     "@babel/plugin-proposal-decorators": "8.1.7",
     "@babel/preset-typescript": "8.1.8",
     "@willbooster/shared-lib-node": "14.0.3",
-    "rolldown": "1.5.1",
+    "rolldown": "1.6.0",
     "signal-exit": "4.1.0",
     "tsx": "4.23.16",
     "typescript": "7.1.2"
